@@ -12,7 +12,7 @@ export const Route = createFileRoute("/politicas-de-privacidad")({
   component: PrivacyPage,
 });
 
-const LAST_UPDATED = "21 de noviembre de 2026";
+const LAST_UPDATED = "2 de diciembre de 2026";
 const COMPANY = "Juan Esteban Ramírez Ávila";
 const COMPANY_ID = "C.C. 1007298045";
 const COMPANY_ADDRESS = "Calle 39 # 43a-109, Colombia";
@@ -142,10 +142,33 @@ function PrivacyPage() {
           <p style={pStyle}>No vendemos tu información personal. Podemos compartirla con:</p>
           <ul style={ulStyle}>
             <li style={liStyle}><strong>Meta Platforms:</strong> para enviar y recibir mensajes a través de la API de WhatsApp Business. Meta actúa como subencargado del tratamiento.</li>
-            <li style={liStyle}><strong>Google LLC:</strong> para la sincronización de citas si conectas Google Calendar.</li>
-            <li style={liStyle}><strong>Anthropic PBC:</strong> el modelo de lenguaje (Claude) puede procesar texto de conversaciones para generar respuestas del agente. Los datos no se usan para entrenar modelos.</li>
+            <li style={liStyle}><strong>Google LLC:</strong> para la sincronización de citas si conectas Google Calendar. Ver la sección «Uso de datos de usuario de Google» más abajo.</li>
+            <li style={liStyle}><strong>Anthropic PBC:</strong> el modelo de lenguaje (Claude, API comercial) puede procesar texto de conversaciones para generar respuestas del agente. Los datos no se usan para entrenar modelos.</li>
+            <li style={liStyle}><strong>Google (Gemini API, servicio de pago):</strong> modelo de lenguaje y transcripción de notas de voz. Bajo los términos de pago de Google, los datos no se usan para entrenar modelos.</li>
             <li style={liStyle}><strong>Proveedores de infraestructura:</strong> servidores de alojamiento ubicados dentro del Espacio Económico Europeo o en países con nivel adecuado de protección.</li>
             <li style={liStyle}><strong>Autoridades competentes:</strong> cuando sea requerido por ley, orden judicial o para proteger derechos legítimos.</li>
+          </ul>
+        </div>
+
+        <div style={dividerStyle} />
+
+        {/* Google user data / Limited Use */}
+        <div style={sectionStyle} id="google-user-data">
+          <h2 style={h2Style}>Uso de datos de usuario de Google (Google API Services – Limited Use)</h2>
+          <p style={pStyle}>
+            <strong>Zumit's use and transfer to any other app of information received from Google APIs will adhere to the{' '}
+            <a href="https://developers.google.com/terms/api-services-user-data-policy" style={{ color: 'var(--wine)' }}>Google API Services User Data Policy</a>,
+            including the Limited Use requirements.</strong>
+          </p>
+          <p style={pStyle}>
+            <em>El uso y la transferencia a cualquier otra aplicación de la información recibida de las API de Google se ajustará a la Política de datos de usuario de los servicios API de Google, incluidos los requisitos de Uso limitado.</em>
+          </p>
+          <ul style={ulStyle}>
+            <li style={liStyle}><strong>Qué solicitamos:</strong> acceso a tu Google Calendar para crear, leer, mover y eliminar los eventos de las citas agendadas con Zumit y consultar tu disponibilidad (free/busy) para evitar citas duplicadas.</li>
+            <li style={liStyle}><strong>Para qué lo usamos:</strong> únicamente para ofrecer estas funciones de agendamiento al usuario. No usamos estos datos para publicidad ni los vendemos.</li>
+            <li style={liStyle}><strong>Acceso humano:</strong> nuestro equipo no lee tus datos de Google, salvo con tu consentimiento, por seguridad o abuso, o por obligación legal.</li>
+            <li style={liStyle}><strong>Inteligencia artificial:</strong> los datos recibidos de las API de Google no se usan para crear, entrenar ni mejorar modelos de IA o aprendizaje automático generales, ni se transfieren a servicios de IA que los usen para ello. Los proveedores de IA que usamos (Anthropic, API comercial; Google Gemini API, servicio de pago) no entrenan sus modelos con los datos enviados por API.</li>
+            <li style={liStyle}><strong>Revocar el acceso:</strong> en Zumit, Ajustes › Google Calendar › Desconectar; o en <a href="https://myaccount.google.com/permissions" style={{ color: 'var(--wine)' }}>myaccount.google.com/permissions</a>.</li>
           </ul>
         </div>
 

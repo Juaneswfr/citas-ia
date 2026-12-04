@@ -215,7 +215,7 @@ async def update_me(
     return {"name": row["name"]}
 
 
-GOOGLE_SCOPES = "openid email profile https://www.googleapis.com/auth/calendar"
+GOOGLE_SCOPES = "openid email profile https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.freebusy"
 TICKET_TTL_SECONDS = 120  # el ticket solo tiene que sobrevivir a la redirección del navegador
 
 
@@ -479,7 +479,7 @@ async def google_calendar_authorize_url(
         "client_id": settings.google_client_id,
         "redirect_uri": settings.google_redirect_uri,
         "response_type": "code",
-        "scope": "https://www.googleapis.com/auth/calendar",
+        "scope": "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.freebusy",
         "access_type": "offline",
         "prompt": "consent",
         "state": state,

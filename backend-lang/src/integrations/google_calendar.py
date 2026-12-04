@@ -56,13 +56,18 @@ async def _token_request(code: str) -> Optional[dict]:
         return None
 
 
-CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar"
+# Permisos mínimos: eventos (crear, leer, mover, borrar) y free/busy. Nada más del calendario.
+EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events"
+FREEBUSY_SCOPE = "https://www.googleapis.com/auth/calendar.freebusy"
+CALENDAR_SCOPES = [EVENTS_SCOPE, FREEBUSY_SCOPE]
+# Permiso amplio que pedíamos antes: las conexiones ya hechas lo conservan y siguen sirviendo.
+LEGACY_CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar"
 
 
 def _granted_calendar(data: dict) -> bool:
-    """Google deja desmarcar permisos en la pantalla de consentimiento: sin este alcance el token no sirve."""
-    granted = str(data.get("scope") or "").split()
-    if CALENDAR_SCOPE not in granted:
+    """Google deja desmarcar permisos en la pantalla de consentimiento: sin estos alcances el token no sirve."""
+    granted = set(str(data.get("scope") or "").split())
+    if LEGACY_CALENDAR_SCOPE not in granted and not set(CALENDAR_SCOPES) <= granted:
         log.warning("[google_calendar] la persona no concedió el permiso de calendario | scope=%s", granted)
         return False
     return True
@@ -150,6 +155,6 @@ async def build_calendar_client(encrypted_refresh_token: str):
         token_uri="https://oauth2.googleapis.com/token",
         client_id=settings.google_client_id,
         client_secret=settings.google_client_secret,
-        scopes=["https://www.googleapis.com/auth/calendar"],
+        scopes=CALENDAR_SCOPES,
     )
     return google_build("calendar", "v3", credentials=creds, cache_discovery=False)
