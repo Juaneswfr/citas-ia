@@ -51,20 +51,22 @@ async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
     """
     Onboarding en un paso: crea usuario + workspace + membership atómicamente.
     """
-    # Verificar email disponible
-    existing = (await db.execute(
-        text("SELECT id FROM users WHERE email = :email"),
-        {"email": body.email},
-    )).mappings().fetchone()
-    if existing:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No se pudo crear la cuenta. El email puede estar en uso.",
-        )
-
     password_hash = bcrypt_ctx.hash(body.password)
 
+    # La consulta de email va DENTRO de la transacción: en SQLAlchemy 2.0 cualquier consulta
+    # abre una transacción sola, y un `db.begin()` posterior falla con «A transaction is already begun».
     async with db.begin():
+        # 0. Verificar email disponible
+        existing = (await db.execute(
+            text("SELECT id FROM users WHERE email = :email"),
+            {"email": body.email},
+        )).mappings().fetchone()
+        if existing:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No se pudo crear la cuenta. El email puede estar en uso.",
+            )
+
         # 1. Crear usuario
         user_id = (await db.execute(
             text("""
