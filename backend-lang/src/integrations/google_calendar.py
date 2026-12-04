@@ -58,7 +58,7 @@ async def _token_request(code: str) -> Optional[dict]:
 
 # Permisos mínimos: eventos (crear, leer, mover, borrar) y free/busy. Nada más del calendario.
 EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events"
-FREEBUSY_SCOPE = "https://www.googleapis.com/auth/calendar.freebusy"
+FREEBUSY_SCOPE = "https://www.googleapis.com/auth/calendar.events.freebusy"
 CALENDAR_SCOPES = [EVENTS_SCOPE, FREEBUSY_SCOPE]
 # Permiso amplio que pedíamos antes: las conexiones ya hechas lo conservan y siguen sirviendo.
 LEGACY_CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar"

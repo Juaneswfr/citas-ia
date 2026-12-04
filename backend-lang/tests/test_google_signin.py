@@ -119,7 +119,7 @@ async def test_la_url_pide_identidad_y_calendario_en_un_solo_consentimiento(goog
     query = urllib.parse.parse_qs(url.query)
     scopes = query["scope"][0].split()
     assert {"openid", "email", "profile", "https://www.googleapis.com/auth/calendar.events",
-            "https://www.googleapis.com/auth/calendar.freebusy"} == set(scopes)
+            "https://www.googleapis.com/auth/calendar.events.freebusy"} == set(scopes)
     assert query["access_type"] == ["offline"] and query["prompt"] == ["consent"]
     assert oauth_state.verify_state(SECRET, query["state"][0])["kind"] == "signin"
 
@@ -325,7 +325,7 @@ async def test_vincular_respeta_negocio_suspendido(google):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("scope,ok", [
-    ("openid email profile https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.freebusy", True),
+    ("openid email profile https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.events.freebusy", True),
     ("openid email profile https://www.googleapis.com/auth/calendar", True),  # conexión anterior
     ("openid email profile https://www.googleapis.com/auth/calendar.events", False),  # falta free/busy
     ("openid email profile", False),
