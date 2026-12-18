@@ -109,6 +109,7 @@ El agente de citas (`backend-lang/src/services/appointment_agent.py`) usa Claude
 | `listar_profesionales` | Lista quienes atienden (barberos, doctores… según el tipo de negocio) con su `calendar_id` (un calendario por miembro del equipo) |
 | `listar_servicios` | Lista servicios activos del workspace con precio y duración |
 | `consultar_disponibilidad` | Revisa Google Calendar del profesional elegido si horas candidatas están libres |
+| `ver_horarios_libres` | Tramos libres de un día (horario del negocio − free/busy − bloqueos − horas pasadas), ya escritos en am/pm por el backend (`services/time_format.py`) |
 | `crear_cita` | Valida disponibilidad, inserta cita en BD, crea evento en Google Calendar del profesional |
 | `listar_mis_citas` | Lista citas próximas del cliente con su `appointment_id`, `calendar_id` y `service_id` |
 | `reagendar_cita` | Mueve una cita existente a otro día u hora (misma fila, mismo evento de Google Calendar) |
@@ -122,6 +123,11 @@ Cambio de hora: `consultar_disponibilidad` → `reagendar_cita(appointment_id, .
 
 - El prompt trae día, fecha y **hora actual** del negocio (`workspaces.timezone`; Bogotá si falta o no es válida): `_tz` y `_clock` en `appointment_agent.py`.
 - Solo se agenda o mueve a un horario **estrictamente posterior a la hora actual**. `_parse` lanza `PastTime` y el agente la recibe como `ERROR: esa hora ya pasó…`: no cuenta como fallo técnico (no sale «No pude agendar») y el modelo se lo explica al cliente. `consultar_disponibilidad` responde `ya pasó` a esas horas sin preguntarle a Google, y una hora pasada no tumba la consulta de las demás.
+
+### Horas en am/pm
+
+- Al cliente siempre se le habla en 12 h. Para «¿qué horas tienes?» el agente usa `ver_horarios_libres` y responde con los tramos tal cual («de 11:00 am a 3:00 pm»); ventana = `business_hours` del día (sin fila: 9:00–19:00; `is_open=false`: «no atiende»). Los huecos empiezan en múltiplos de 15 min y solo cuentan si cabe el servicio.
+- Red de seguridad: `to_12h_text` convierte cualquier «15:00» (13:00–23:59) que el modelo deje en la respuesta final. Las confirmaciones, el reloj y las citas del prompt también salen en 12 h.
 
 ### Alcance del agente y freno de conversaciones cíclicas
 

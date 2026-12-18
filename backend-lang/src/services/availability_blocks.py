@@ -21,6 +21,24 @@ _OVERLAP_SQL = text("""
 """)
 
 
+_RANGE_SQL = text("""
+    SELECT start_at, end_at
+    FROM availability_blocks
+    WHERE workspace_id = :w AND calendar_id = :c AND start_at < :end_at AND end_at > :start_at
+    ORDER BY start_at
+""")
+
+
+async def list_in_range(db, workspace_id: str, calendar_id: str,
+                        start_at: datetime, end_at: datetime) -> list[tuple[datetime, datetime]]:
+    """Todos los bloqueos del calendario que pisan [start_at, end_at), como (inicio, fin)."""
+    rows = (await db.execute(
+        _RANGE_SQL,
+        {"w": str(workspace_id), "c": str(calendar_id), "start_at": start_at, "end_at": end_at},
+    )).mappings().fetchall()
+    return [(r["start_at"], r["end_at"]) for r in rows]
+
+
 async def find_overlap(db, workspace_id: str, calendar_id: Optional[str],
                        start_at: datetime, end_at: datetime) -> Optional[dict]:
     """Primer bloqueo del calendario que pisa [start_at, end_at), o None. Sin calendario no hay bloqueos."""

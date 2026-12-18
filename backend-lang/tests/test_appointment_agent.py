@@ -184,7 +184,7 @@ async def test_reagendar_mueve_la_misma_cita_sin_crear_otra(env, monkeypatch):
     assert params["end_at"] - params["start_at"] == timedelta(minutes=30)
     assert env["moved"] == [("gev1", params["start_at"])]  # mismo evento de Google Calendar
     assert any("DELETE FROM followup_sends" in q for q in env["exec"])  # el recordatorio sale con la hora nueva
-    assert "quedó reagendada" in env["sent"][0] and "16:00" in env["sent"][0] and not out["needs_review"]
+    assert "quedó reagendada" in env["sent"][0] and "4:00 pm" in env["sent"][0] and not out["needs_review"]
 
 
 async def test_reagendar_horario_ocupado_no_toca_la_cita(env, monkeypatch):
@@ -241,7 +241,7 @@ def test_el_prompt_trae_dia_fecha_y_hora_de_bogota(monkeypatch):
             return datetime(2026, 11, 13, 10, 5, tzinfo=tz)  # viernes
     monkeypatch.setattr(appointment_agent, "datetime", Frozen)
     prompt = appointment_agent.build_system_prompt(CTX, "servicios", "equipo")
-    assert "viernes 13/11/2026, 10:05" in prompt and "America/Bogota" in prompt
+    assert "viernes 13/11/2026, 10:05 am" in prompt and "America/Bogota" in prompt
     assert "nunca ofrezcas ni agendes una hora que ya pasó" in prompt
 
 
@@ -255,23 +255,23 @@ async def test_disponibilidad_dice_ya_paso_sin_preguntarle_a_google(env):
     env["free"] = True  # Google diría «libre»: la hora de hoy a las 00:00 ya pasó
     out = await tools_for({})["consultar_disponibilidad"].ainvoke(
         {"calendar_id": CAL, "service_id": SID, "fecha": TODAY, "horas": ["00:00"]})
-    assert out == "00:00: ya pasó"
+    assert out == "12:00 am: ya pasó"
 
 
 async def test_disponibilidad_mezcla_horas_pasadas_y_futuras(env):
     out = await tools_for({})["consultar_disponibilidad"].ainvoke(
         {"calendar_id": CAL, "service_id": SID, "fecha": DAY, "horas": ["10:00"]})
-    assert out == "10:00: libre"  # una hora pasada no tumba la consulta de las demás
+    assert out == "10:00 am: libre"  # una hora pasada no tumba la consulta de las demás
     env["free"] = False
     assert (await tools_for({})["consultar_disponibilidad"].ainvoke(
-        {"calendar_id": CAL, "service_id": SID, "fecha": DAY, "horas": ["10:00"]})) == "10:00: ocupado"
+        {"calendar_id": CAL, "service_id": SID, "fecha": DAY, "horas": ["10:00"]})) == "10:00 am: ocupado"
 
 
 async def test_un_bloqueo_de_agenda_figura_como_ocupado_aunque_google_diga_libre(env):
     env["free"], env["blocked"] = True, True
     out = await tools_for({})["consultar_disponibilidad"].ainvoke(
         {"calendar_id": CAL, "service_id": SID, "fecha": DAY, "horas": ["10:00", "11:00"]})
-    assert out == "10:00: ocupado\n11:00: ocupado"  # sin el motivo: es del negocio, no del cliente
+    assert out == "10:00 am: ocupado\n11:00 am: ocupado"  # sin el motivo: es del negocio, no del cliente
 
 
 async def test_crear_cita_en_hora_pasada_no_es_un_fallo_tecnico(env):

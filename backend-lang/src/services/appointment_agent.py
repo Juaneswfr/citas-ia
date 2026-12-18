@@ -30,6 +30,7 @@ from pydantic import BaseModel, Field, field_validator
 from core.business_types import BusinessProfile, get_profile
 from core.database import AsyncSessionLocal
 from services import availability_blocks, billing_service
+from services.time_format import fmt_12h, fmt_spans, free_spans, to_12h_text
 from sqlalchemy import text
 
 log = logging.getLogger(__name__)
@@ -48,7 +49,7 @@ def _tz(workspace: dict | None) -> ZoneInfo:
 
 def _clock(now: datetime) -> str:
     """«viernes 13/11/2026, 10:05»: día de la semana incluido, para que el modelo entienda «mañana» o «el lunes»."""
-    return f"{_DIAS[now.weekday()]} {now:%d/%m/%Y}, {now:%H:%M}"
+    return f"{_DIAS[now.weekday()]} {now:%d/%m/%Y}, {fmt_12h(now)}"
 
 MODEL = "anthropic:claude-haiku-4-5-20251001"  # lector de comprobantes (visión), chequeo de la clave de Anthropic y respaldo del agente
 # Modelo que conversa y agenda. Por defecto el mismo; AGENT_MODEL=google_genai:gemini-3.5-flash-lite lo cambia.
@@ -86,11 +87,15 @@ _SYSTEM = (
     "Solo se puede agendar o mover una cita a un horario posterior a la hora actual: nunca ofrezcas ni agendes una hora que ya pasó. "
     "Si el cliente pide una hora de hoy que ya pasó, díselo y ofrécele las siguientes horas libres. "
     "Si el cliente da solo una hora («a las 8 pm», «8ppm», «8p.m.», «a las 5») sin decir el día y esa hora es posterior a la hora actual, "
-    "asume que es HOY: no le preguntes el día, consulta la disponibilidad de hoy y confírmale «hoy a las HH:MM». "
+    "asume que es HOY: no le preguntes el día, consulta la disponibilidad de hoy y confírmale «hoy a las 8:00 pm» (en am/pm). "
     "Si esa hora ya pasó hoy, ofrécele mañana a esa misma hora. Si falta el servicio, pregunta solo por el servicio. "
     "Nunca repitas una pregunta que el cliente ya respondió en el historial. "
     "Cuando ya tengas servicio, día y hora, llama a consultar_disponibilidad ANTES de pedir la confirmación, "
     "para ofrecer solo horas libres; no preguntes «¿confirmamos?» sobre una hora que no has consultado.\n"
+    "Si el cliente pregunta qué horas hay disponibles (o no dice una hora concreta), llama a ver_horarios_libres y "
+    "respóndele con esos tramos tal cual («de 11:00 am a 3:00 pm»), sin enumerar horas sueltas. "
+    "Habla SIEMPRE en formato de 12 horas con am/pm: nunca escribas 13:00, 15:00 ni 16:00 (di 1:00 pm, 3:00 pm, 4:00 pm). "
+    "Las horas HH:MM de las herramientas son solo para llamarlas; al cliente dile la hora en am/pm.\n"
     "Si consultar_disponibilidad responde «ocupado», ese horario no está disponible (otra cita o un bloqueo del negocio): "
     "no expliques el motivo y ofrece otras horas.\n"
     "Nunca afirmes que una cita está confirmada o reagendada: el sistema te dirá si se creó o se movió. "
@@ -154,7 +159,7 @@ async def _upcoming_text(session, workspace_id: str, customer_id, tz: ZoneInfo) 
         {"workspace_id": workspace_id, "customer_id": str(customer_id), "now": datetime.now(tz)},
     )).mappings().fetchall()
     return "\n".join(
-        f"{r['id']} | {r['servicio']} | {r['start_at'].astimezone(tz):%d/%m/%Y %H:%M} | "
+        f"{r['id']} | {r['servicio']} | {r['start_at'].astimezone(tz):%d/%m/%Y} {fmt_12h(r['start_at'].astimezone(tz))} | "
         f"{r['profesional'] or '-'} | {r['calendar_id'] or '-'} | {r['service_id']}"
         for r in rows
     )
@@ -221,6 +226,17 @@ class _AvailIn(BaseModel):
     service_id: str = Field(description="ID del servicio (de listar_servicios)")
     fecha: str = Field(description="Fecha YYYY-MM-DD")
     horas: list[str] = Field(description="Horas candidatas HH:MM (máx. 8)", max_length=8)
+
+    @field_validator("service_id")
+    @classmethod
+    def check_uuid(cls, v: str) -> str:
+        return _validate_service_uuid(v)
+
+
+class _FreeIn(BaseModel):
+    calendar_id: str = Field(description="ID del calendario del profesional (de listar_profesionales)")
+    service_id: str = Field(description="ID del servicio (de listar_servicios)")
+    fecha: str = Field(description="Fecha YYYY-MM-DD")
 
     @field_validator("service_id")
     @classmethod
@@ -366,11 +382,41 @@ def build_tools(ctx: dict, state: dict) -> list[StructuredTool]:
             for h, start, end, verdict in slots:
                 if verdict is None:
                     verdict = "libre" if await cs.check_availability(start, end) else "ocupado"
-                out.append(f"{h}: {verdict}")
+                out.append(f"{fmt_12h(start)}: {verdict}")
             return "\n".join(out)
         except Exception as e:
             log.warning("[agent] disponibilidad fallo | err=%s: %s", type(e).__name__, e)
             return "ERROR: no se pudo consultar la disponibilidad (revisa fecha YYYY-MM-DD y horas HH:MM)."
+
+    async def ver_horarios_libres(calendar_id: str, service_id: str, fecha: str) -> str:
+        from services.calendar_service import CalendarService
+        try:
+            day = date.fromisoformat(fecha)
+            async with AsyncSessionLocal() as session:
+                svc = await _service(session, service_id)
+                cal = await _calendar(session, calendar_id) if svc else None
+                if not svc:
+                    return "ERROR: servicio no encontrado."
+                if not cal:
+                    return "ERROR: no hay calendario conectado."
+                hours = (await session.execute(
+                    text("SELECT open_time, close_time, is_open FROM business_hours "
+                         "WHERE workspace_id=:w AND day_of_week=:d"),
+                    {"w": ws, "d": day.weekday()},
+                )).mappings().fetchone()
+                if hours and not hours["is_open"]:
+                    return "El negocio no atiende ese día."
+                open_t = hours["open_time"] if hours else time(9, 0)
+                close_t = hours["close_time"] if hours else time(19, 0)
+                win_start = datetime.combine(day, open_t, tzinfo=tz)
+                win_end = datetime.combine(day, close_t, tzinfo=tz)
+                blocks = await availability_blocks.list_in_range(session, ws, str(cal["id"]), win_start, win_end)
+            busy = blocks + await CalendarService(dict(cal)).busy_intervals(win_start, win_end)
+            spans = free_spans(win_start, win_end, busy, datetime.now(tz), svc["duration_minutes"])
+            return fmt_spans(spans, svc["duration_minutes"])
+        except Exception as e:
+            log.warning("[agent] horarios libres fallo | err=%s: %s", type(e).__name__, e)
+            return "ERROR: no se pudo consultar los horarios (revisa la fecha YYYY-MM-DD)."
 
     async def crear_cita(calendar_id: str, service_id: str, fecha: str, hora: str) -> str:
         from api.routes.appointments import create_appointment
@@ -468,6 +514,11 @@ def build_tools(ctx: dict, state: dict) -> list[StructuredTool]:
         StructuredTool.from_function(coroutine=consultar_disponibilidad, name="consultar_disponibilidad",
                                      description=f"Indica si horas candidatas de una fecha están libres para el {profile.staff_singular} elegido.",
                                      args_schema=_AvailIn),
+        StructuredTool.from_function(coroutine=ver_horarios_libres, name="ver_horarios_libres",
+                                     description=f"Devuelve los tramos libres de un día para el {profile.staff_singular} y servicio "
+                                                 "elegidos, ya en formato am/pm. Úsala cuando el cliente pregunte qué horas "
+                                                 "hay disponibles o no diga una hora concreta.",
+                                     args_schema=_FreeIn),
         StructuredTool.from_function(coroutine=crear_cita, name="crear_cita",
                                      description=f"Crea la cita en un horario libre con el {profile.staff_singular} elegido.",
                                      args_schema=_CreateIn),
@@ -567,11 +618,11 @@ async def _loop(llm, ctx: dict, message: str, state: dict) -> str:
 
 
 def _confirmation(b: dict) -> str:
-    return f"Tu cita de {b['service']} quedó confirmada para el {b['start']:%d/%m/%Y} a las {b['start']:%H:%M}."
+    return f"Tu cita de {b['service']} quedó confirmada para el {b['start']:%d/%m/%Y} a las {fmt_12h(b['start'])}."
 
 
 def _rescheduled(b: dict) -> str:
-    return f"Tu cita de {b['service']} quedó reagendada para el {b['start']:%d/%m/%Y} a las {b['start']:%H:%M}."
+    return f"Tu cita de {b['service']} quedó reagendada para el {b['start']:%d/%m/%Y} a las {fmt_12h(b['start'])}."
 
 
 def _done(state: dict) -> dict | None:
@@ -623,4 +674,4 @@ async def _run_agent(ctx: dict, message: str, llm, state: dict) -> dict:
         return {"reply_text": NOT_BOOKED if state.get("create_failed") or text_reply.strip() else FALLBACK,
                 "booked": False, "rescheduled": False,
                 "error": "create_failed" if state.get("create_failed") else None}
-    return {"reply_text": text_reply.strip(), "booked": False, "rescheduled": False, "error": None}
+    return {"reply_text": to_12h_text(text_reply.strip()), "booked": False, "rescheduled": False, "error": None}
