@@ -17,8 +17,9 @@ from core.security import require_workspace_access
 from schemas.appointment import (
     AppointmentCancel, AppointmentCancelOut, AppointmentCreate, AppointmentOut, AppointmentUpdate,
     AvailabilityBlockCreate, AvailabilityBlockCreated, AvailabilityBlockOut,
+    ExternalEventsOut,
 )
-from services import availability_blocks
+from services import availability_blocks, external_events
 from services.day_bounds import AFTER_TO_DAY as _AFTER_TO_DAY, FROM_DAY as _FROM_DAY
 
 log = logging.getLogger(__name__)
@@ -403,6 +404,24 @@ async def _notify_rescheduled(db: AsyncSession, workspace_id: str, appointment: 
             to=info["phone"], text=msg, phone_number_id=info["phone_number_id"], provider=info["provider"])
     except Exception:
         log.warning("[appointments] no se pudo notificar el cambio de hora por WhatsApp | id=%s", appointment.get("id"))
+
+
+# ── Eventos creados directo en Google Calendar ────────────────────────────────
+
+@router.get(
+    "/workspaces/{workspace_id}/calendar-events",
+    response_model=ExternalEventsOut,
+    summary="Eventos que el equipo puso directo en Google Calendar (solo lectura)",
+    dependencies=[Depends(require_workspace_access("staff"))],
+)
+async def list_calendar_events(
+    workspace_id: str,
+    from_date: date = Query(...),
+    to_date: date = Query(...),
+    db: AsyncSession = Depends(get_db),
+):
+    """Lee en vivo los calendarios conectados (máx. 62 días). Un calendario caído va en `failed_calendars`."""
+    return await external_events.list_external_events(db, workspace_id, from_date, to_date)
 
 
 # ── Bloques de disponibilidad ─────────────────────────────────────────────────

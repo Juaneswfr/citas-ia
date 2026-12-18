@@ -261,3 +261,22 @@
 @media (max-width: 879px) {
   .week-calendar { min-width: 720px; }
 }
+
+/* ── Evento de Google Calendar: solo lectura, debajo de las citas ── */
+.week-calendar__external {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  padding: 4px 7px;
+  overflow: hidden;
+  border-left: 3px solid var(--steel, var(--ink-3));
+  background: color-mix(in srgb, var(--steel, var(--ink-3)) 14%, transparent);
+}
+
+.week-calendar__external-title {
+  font: 500 11.5px/1.25 var(--font-sans);
+  color: var(--ink-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

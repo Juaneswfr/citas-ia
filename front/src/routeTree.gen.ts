@@ -9,70 +9,41 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
-import { Route as CondicionesDePagoRouteImport } from './routes/condiciones-de-pago'
-import { Route as CondicionesDelServicioRouteImport } from './routes/condiciones-del-servicio'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as PoliticasDePrivacidadRouteImport } from './routes/politicas-de-privacidad'
-import { Route as SignupRouteImport } from './routes/signup'
-import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as ZmanagerRouteImport } from './routes/zmanager'
-import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
-import { Route as AuthenticatedAlertasRouteImport } from './routes/_authenticated/alertas'
-import { Route as AuthenticatedClientsRouteImport } from './routes/_authenticated/clients'
-import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
-import { Route as AuthenticatedEquipoRouteImport } from './routes/_authenticated/equipo'
-import { Route as AuthenticatedFinanzasRouteImport } from './routes/_authenticated/finanzas'
-import { Route as AuthenticatedHistorialRouteImport } from './routes/_authenticated/historial'
-import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
-import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
-import { Route as AuthenticatedServicesRouteImport } from './routes/_authenticated/services'
-import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
-import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticated/whatsapp'
-import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
+import { Route as VerifyEmailRouteImport } from './routes/verify-email'
+import { Route as SignupRouteImport } from './routes/signup'
+import { Route as PoliticasDePrivacidadRouteImport } from './routes/politicas-de-privacidad'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as CondicionesDelServicioRouteImport } from './routes/condiciones-del-servicio'
+import { Route as CondicionesDePagoRouteImport } from './routes/condiciones-de-pago'
+import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as ZmanagerIndexRouteImport } from './routes/zmanager/index'
-import { Route as ZmanagerCobrosRouteImport } from './routes/zmanager/cobros'
-import { Route as ZmanagerConfiguracionRouteImport } from './routes/zmanager/configuracion'
-import { Route as ZmanagerCostosRouteImport } from './routes/zmanager/costos'
-import { Route as ZmanagerEstadoRouteImport } from './routes/zmanager/estado'
-import { Route as ZmanagerFacturacionRouteImport } from './routes/zmanager/facturacion'
-import { Route as ZmanagerNegociosRouteImport } from './routes/zmanager/negocios'
-import { Route as ZmanagerPlanesRouteImport } from './routes/zmanager/planes'
 import { Route as ZmanagerUsuariosRouteImport } from './routes/zmanager/usuarios'
+import { Route as ZmanagerPlanesRouteImport } from './routes/zmanager/planes'
+import { Route as ZmanagerNegociosRouteImport } from './routes/zmanager/negocios'
+import { Route as ZmanagerFacturacionRouteImport } from './routes/zmanager/facturacion'
+import { Route as ZmanagerEstadoRouteImport } from './routes/zmanager/estado'
+import { Route as ZmanagerCostosRouteImport } from './routes/zmanager/costos'
+import { Route as ZmanagerConfiguracionRouteImport } from './routes/zmanager/configuracion'
+import { Route as ZmanagerCobrosRouteImport } from './routes/zmanager/cobros'
+import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
+import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticated/whatsapp'
+import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedServicesRouteImport } from './routes/_authenticated/services'
+import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
+import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
+import { Route as AuthenticatedHistorialRouteImport } from './routes/_authenticated/historial'
+import { Route as AuthenticatedFinanzasRouteImport } from './routes/_authenticated/finanzas'
+import { Route as AuthenticatedEquipoRouteImport } from './routes/_authenticated/equipo'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedClientsRouteImport } from './routes/_authenticated/clients'
+import { Route as AuthenticatedAlertasRouteImport } from './routes/_authenticated/alertas'
+import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedRoute = AuthenticatedRouteImport.update({
-  id: '/_authenticated',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CondicionesDePagoRoute = CondicionesDePagoRouteImport.update({
-  id: '/condiciones-de-pago',
-  path: '/condiciones-de-pago',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CondicionesDelServicioRoute = CondicionesDelServicioRouteImport.update({
-  id: '/condiciones-del-servicio',
-  path: '/condiciones-del-servicio',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PoliticasDePrivacidadRoute = PoliticasDePrivacidadRouteImport.update({
-  id: '/politicas-de-privacidad',
-  path: '/politicas-de-privacidad',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SignupRoute = SignupRouteImport.update({
-  id: '/signup',
-  path: '/signup',
+const ZmanagerRoute = ZmanagerRouteImport.update({
+  id: '/zmanager',
+  path: '/zmanager',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VerifyEmailRoute = VerifyEmailRouteImport.update({
@@ -80,74 +51,38 @@ const VerifyEmailRoute = VerifyEmailRouteImport.update({
   path: '/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ZmanagerRoute = ZmanagerRouteImport.update({
-  id: '/zmanager',
-  path: '/zmanager',
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedAgendaRoute = AuthenticatedAgendaRouteImport.update({
-  id: '/agenda',
-  path: '/agenda',
-  getParentRoute: () => AuthenticatedRoute,
+const PoliticasDePrivacidadRoute = PoliticasDePrivacidadRouteImport.update({
+  id: '/politicas-de-privacidad',
+  path: '/politicas-de-privacidad',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedAlertasRoute = AuthenticatedAlertasRouteImport.update({
-  id: '/alertas',
-  path: '/alertas',
-  getParentRoute: () => AuthenticatedRoute,
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedClientsRoute = AuthenticatedClientsRouteImport.update({
-  id: '/clients',
-  path: '/clients',
-  getParentRoute: () => AuthenticatedRoute,
+const CondicionesDelServicioRoute = CondicionesDelServicioRouteImport.update({
+  id: '/condiciones-del-servicio',
+  path: '/condiciones-del-servicio',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => AuthenticatedRoute,
+const CondicionesDePagoRoute = CondicionesDePagoRouteImport.update({
+  id: '/condiciones-de-pago',
+  path: '/condiciones-de-pago',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedEquipoRoute = AuthenticatedEquipoRouteImport.update({
-  id: '/equipo',
-  path: '/equipo',
-  getParentRoute: () => AuthenticatedRoute,
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedFinanzasRoute = AuthenticatedFinanzasRouteImport.update({
-  id: '/finanzas',
-  path: '/finanzas',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedHistorialRoute = AuthenticatedHistorialRouteImport.update({
-  id: '/historial',
-  path: '/historial',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedMessagesRoute = AuthenticatedMessagesRouteImport.update({
-  id: '/messages',
-  path: '/messages',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedOnboardingRoute = AuthenticatedOnboardingRouteImport.update({
-  id: '/onboarding',
-  path: '/onboarding',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedServicesRoute = AuthenticatedServicesRouteImport.update({
-  id: '/services',
-  path: '/services',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedWhatsappRoute = AuthenticatedWhatsappRouteImport.update({
-  id: '/whatsapp',
-  path: '/whatsapp',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthCallbackRoute = AuthCallbackRouteImport.update({
-  id: '/auth/callback',
-  path: '/auth/callback',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ZmanagerIndexRoute = ZmanagerIndexRouteImport.update({
@@ -155,34 +90,9 @@ const ZmanagerIndexRoute = ZmanagerIndexRouteImport.update({
   path: '/',
   getParentRoute: () => ZmanagerRoute,
 } as any)
-const ZmanagerCobrosRoute = ZmanagerCobrosRouteImport.update({
-  id: '/cobros',
-  path: '/cobros',
-  getParentRoute: () => ZmanagerRoute,
-} as any)
-const ZmanagerConfiguracionRoute = ZmanagerConfiguracionRouteImport.update({
-  id: '/configuracion',
-  path: '/configuracion',
-  getParentRoute: () => ZmanagerRoute,
-} as any)
-const ZmanagerCostosRoute = ZmanagerCostosRouteImport.update({
-  id: '/costos',
-  path: '/costos',
-  getParentRoute: () => ZmanagerRoute,
-} as any)
-const ZmanagerEstadoRoute = ZmanagerEstadoRouteImport.update({
-  id: '/estado',
-  path: '/estado',
-  getParentRoute: () => ZmanagerRoute,
-} as any)
-const ZmanagerFacturacionRoute = ZmanagerFacturacionRouteImport.update({
-  id: '/facturacion',
-  path: '/facturacion',
-  getParentRoute: () => ZmanagerRoute,
-} as any)
-const ZmanagerNegociosRoute = ZmanagerNegociosRouteImport.update({
-  id: '/negocios',
-  path: '/negocios',
+const ZmanagerUsuariosRoute = ZmanagerUsuariosRouteImport.update({
+  id: '/usuarios',
+  path: '/usuarios',
   getParentRoute: () => ZmanagerRoute,
 } as any)
 const ZmanagerPlanesRoute = ZmanagerPlanesRouteImport.update({
@@ -190,10 +100,100 @@ const ZmanagerPlanesRoute = ZmanagerPlanesRouteImport.update({
   path: '/planes',
   getParentRoute: () => ZmanagerRoute,
 } as any)
-const ZmanagerUsuariosRoute = ZmanagerUsuariosRouteImport.update({
-  id: '/usuarios',
-  path: '/usuarios',
+const ZmanagerNegociosRoute = ZmanagerNegociosRouteImport.update({
+  id: '/negocios',
+  path: '/negocios',
   getParentRoute: () => ZmanagerRoute,
+} as any)
+const ZmanagerFacturacionRoute = ZmanagerFacturacionRouteImport.update({
+  id: '/facturacion',
+  path: '/facturacion',
+  getParentRoute: () => ZmanagerRoute,
+} as any)
+const ZmanagerEstadoRoute = ZmanagerEstadoRouteImport.update({
+  id: '/estado',
+  path: '/estado',
+  getParentRoute: () => ZmanagerRoute,
+} as any)
+const ZmanagerCostosRoute = ZmanagerCostosRouteImport.update({
+  id: '/costos',
+  path: '/costos',
+  getParentRoute: () => ZmanagerRoute,
+} as any)
+const ZmanagerConfiguracionRoute = ZmanagerConfiguracionRouteImport.update({
+  id: '/configuracion',
+  path: '/configuracion',
+  getParentRoute: () => ZmanagerRoute,
+} as any)
+const ZmanagerCobrosRoute = ZmanagerCobrosRouteImport.update({
+  id: '/cobros',
+  path: '/cobros',
+  getParentRoute: () => ZmanagerRoute,
+} as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedWhatsappRoute = AuthenticatedWhatsappRouteImport.update({
+  id: '/whatsapp',
+  path: '/whatsapp',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedServicesRoute = AuthenticatedServicesRouteImport.update({
+  id: '/services',
+  path: '/services',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedOnboardingRoute = AuthenticatedOnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedMessagesRoute = AuthenticatedMessagesRouteImport.update({
+  id: '/messages',
+  path: '/messages',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedHistorialRoute = AuthenticatedHistorialRouteImport.update({
+  id: '/historial',
+  path: '/historial',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedFinanzasRoute = AuthenticatedFinanzasRouteImport.update({
+  id: '/finanzas',
+  path: '/finanzas',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedEquipoRoute = AuthenticatedEquipoRouteImport.update({
+  id: '/equipo',
+  path: '/equipo',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedClientsRoute = AuthenticatedClientsRouteImport.update({
+  id: '/clients',
+  path: '/clients',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedAlertasRoute = AuthenticatedAlertasRouteImport.update({
+  id: '/alertas',
+  path: '/alertas',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedAgendaRoute = AuthenticatedAgendaRouteImport.update({
+  id: '/agenda',
+  path: '/agenda',
+  getParentRoute: () => AuthenticatedRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -407,53 +407,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated': {
-      id: '/_authenticated'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/condiciones-de-pago': {
-      id: '/condiciones-de-pago'
-      path: '/condiciones-de-pago'
-      fullPath: '/condiciones-de-pago'
-      preLoaderRoute: typeof CondicionesDePagoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/condiciones-del-servicio': {
-      id: '/condiciones-del-servicio'
-      path: '/condiciones-del-servicio'
-      fullPath: '/condiciones-del-servicio'
-      preLoaderRoute: typeof CondicionesDelServicioRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/politicas-de-privacidad': {
-      id: '/politicas-de-privacidad'
-      path: '/politicas-de-privacidad'
-      fullPath: '/politicas-de-privacidad'
-      preLoaderRoute: typeof PoliticasDePrivacidadRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/signup': {
-      id: '/signup'
-      path: '/signup'
-      fullPath: '/signup'
-      preLoaderRoute: typeof SignupRouteImport
+    '/zmanager': {
+      id: '/zmanager'
+      path: '/zmanager'
+      fullPath: '/zmanager'
+      preLoaderRoute: typeof ZmanagerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/verify-email': {
@@ -463,102 +421,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/zmanager': {
-      id: '/zmanager'
-      path: '/zmanager'
-      fullPath: '/zmanager'
-      preLoaderRoute: typeof ZmanagerRouteImport
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/agenda': {
-      id: '/_authenticated/agenda'
-      path: '/agenda'
-      fullPath: '/agenda'
-      preLoaderRoute: typeof AuthenticatedAgendaRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/politicas-de-privacidad': {
+      id: '/politicas-de-privacidad'
+      path: '/politicas-de-privacidad'
+      fullPath: '/politicas-de-privacidad'
+      preLoaderRoute: typeof PoliticasDePrivacidadRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/alertas': {
-      id: '/_authenticated/alertas'
-      path: '/alertas'
-      fullPath: '/alertas'
-      preLoaderRoute: typeof AuthenticatedAlertasRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/clients': {
-      id: '/_authenticated/clients'
-      path: '/clients'
-      fullPath: '/clients'
-      preLoaderRoute: typeof AuthenticatedClientsRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/condiciones-del-servicio': {
+      id: '/condiciones-del-servicio'
+      path: '/condiciones-del-servicio'
+      fullPath: '/condiciones-del-servicio'
+      preLoaderRoute: typeof CondicionesDelServicioRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/dashboard': {
-      id: '/_authenticated/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/condiciones-de-pago': {
+      id: '/condiciones-de-pago'
+      path: '/condiciones-de-pago'
+      fullPath: '/condiciones-de-pago'
+      preLoaderRoute: typeof CondicionesDePagoRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/equipo': {
-      id: '/_authenticated/equipo'
-      path: '/equipo'
-      fullPath: '/equipo'
-      preLoaderRoute: typeof AuthenticatedEquipoRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/finanzas': {
-      id: '/_authenticated/finanzas'
-      path: '/finanzas'
-      fullPath: '/finanzas'
-      preLoaderRoute: typeof AuthenticatedFinanzasRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/historial': {
-      id: '/_authenticated/historial'
-      path: '/historial'
-      fullPath: '/historial'
-      preLoaderRoute: typeof AuthenticatedHistorialRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/messages': {
-      id: '/_authenticated/messages'
-      path: '/messages'
-      fullPath: '/messages'
-      preLoaderRoute: typeof AuthenticatedMessagesRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/onboarding': {
-      id: '/_authenticated/onboarding'
-      path: '/onboarding'
-      fullPath: '/onboarding'
-      preLoaderRoute: typeof AuthenticatedOnboardingRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/services': {
-      id: '/_authenticated/services'
-      path: '/services'
-      fullPath: '/services'
-      preLoaderRoute: typeof AuthenticatedServicesRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/settings': {
-      id: '/_authenticated/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/whatsapp': {
-      id: '/_authenticated/whatsapp'
-      path: '/whatsapp'
-      fullPath: '/whatsapp'
-      preLoaderRoute: typeof AuthenticatedWhatsappRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/auth/callback': {
-      id: '/auth/callback'
-      path: '/auth/callback'
-      fullPath: '/auth/callback'
-      preLoaderRoute: typeof AuthCallbackRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/zmanager/': {
@@ -568,46 +477,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ZmanagerIndexRouteImport
       parentRoute: typeof ZmanagerRoute
     }
-    '/zmanager/cobros': {
-      id: '/zmanager/cobros'
-      path: '/cobros'
-      fullPath: '/zmanager/cobros'
-      preLoaderRoute: typeof ZmanagerCobrosRouteImport
-      parentRoute: typeof ZmanagerRoute
-    }
-    '/zmanager/configuracion': {
-      id: '/zmanager/configuracion'
-      path: '/configuracion'
-      fullPath: '/zmanager/configuracion'
-      preLoaderRoute: typeof ZmanagerConfiguracionRouteImport
-      parentRoute: typeof ZmanagerRoute
-    }
-    '/zmanager/costos': {
-      id: '/zmanager/costos'
-      path: '/costos'
-      fullPath: '/zmanager/costos'
-      preLoaderRoute: typeof ZmanagerCostosRouteImport
-      parentRoute: typeof ZmanagerRoute
-    }
-    '/zmanager/estado': {
-      id: '/zmanager/estado'
-      path: '/estado'
-      fullPath: '/zmanager/estado'
-      preLoaderRoute: typeof ZmanagerEstadoRouteImport
-      parentRoute: typeof ZmanagerRoute
-    }
-    '/zmanager/facturacion': {
-      id: '/zmanager/facturacion'
-      path: '/facturacion'
-      fullPath: '/zmanager/facturacion'
-      preLoaderRoute: typeof ZmanagerFacturacionRouteImport
-      parentRoute: typeof ZmanagerRoute
-    }
-    '/zmanager/negocios': {
-      id: '/zmanager/negocios'
-      path: '/negocios'
-      fullPath: '/zmanager/negocios'
-      preLoaderRoute: typeof ZmanagerNegociosRouteImport
+    '/zmanager/usuarios': {
+      id: '/zmanager/usuarios'
+      path: '/usuarios'
+      fullPath: '/zmanager/usuarios'
+      preLoaderRoute: typeof ZmanagerUsuariosRouteImport
       parentRoute: typeof ZmanagerRoute
     }
     '/zmanager/planes': {
@@ -617,12 +491,138 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ZmanagerPlanesRouteImport
       parentRoute: typeof ZmanagerRoute
     }
-    '/zmanager/usuarios': {
-      id: '/zmanager/usuarios'
-      path: '/usuarios'
-      fullPath: '/zmanager/usuarios'
-      preLoaderRoute: typeof ZmanagerUsuariosRouteImport
+    '/zmanager/negocios': {
+      id: '/zmanager/negocios'
+      path: '/negocios'
+      fullPath: '/zmanager/negocios'
+      preLoaderRoute: typeof ZmanagerNegociosRouteImport
       parentRoute: typeof ZmanagerRoute
+    }
+    '/zmanager/facturacion': {
+      id: '/zmanager/facturacion'
+      path: '/facturacion'
+      fullPath: '/zmanager/facturacion'
+      preLoaderRoute: typeof ZmanagerFacturacionRouteImport
+      parentRoute: typeof ZmanagerRoute
+    }
+    '/zmanager/estado': {
+      id: '/zmanager/estado'
+      path: '/estado'
+      fullPath: '/zmanager/estado'
+      preLoaderRoute: typeof ZmanagerEstadoRouteImport
+      parentRoute: typeof ZmanagerRoute
+    }
+    '/zmanager/costos': {
+      id: '/zmanager/costos'
+      path: '/costos'
+      fullPath: '/zmanager/costos'
+      preLoaderRoute: typeof ZmanagerCostosRouteImport
+      parentRoute: typeof ZmanagerRoute
+    }
+    '/zmanager/configuracion': {
+      id: '/zmanager/configuracion'
+      path: '/configuracion'
+      fullPath: '/zmanager/configuracion'
+      preLoaderRoute: typeof ZmanagerConfiguracionRouteImport
+      parentRoute: typeof ZmanagerRoute
+    }
+    '/zmanager/cobros': {
+      id: '/zmanager/cobros'
+      path: '/cobros'
+      fullPath: '/zmanager/cobros'
+      preLoaderRoute: typeof ZmanagerCobrosRouteImport
+      parentRoute: typeof ZmanagerRoute
+    }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/whatsapp': {
+      id: '/_authenticated/whatsapp'
+      path: '/whatsapp'
+      fullPath: '/whatsapp'
+      preLoaderRoute: typeof AuthenticatedWhatsappRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/settings': {
+      id: '/_authenticated/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/services': {
+      id: '/_authenticated/services'
+      path: '/services'
+      fullPath: '/services'
+      preLoaderRoute: typeof AuthenticatedServicesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/onboarding': {
+      id: '/_authenticated/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof AuthenticatedOnboardingRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/messages': {
+      id: '/_authenticated/messages'
+      path: '/messages'
+      fullPath: '/messages'
+      preLoaderRoute: typeof AuthenticatedMessagesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/historial': {
+      id: '/_authenticated/historial'
+      path: '/historial'
+      fullPath: '/historial'
+      preLoaderRoute: typeof AuthenticatedHistorialRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/finanzas': {
+      id: '/_authenticated/finanzas'
+      path: '/finanzas'
+      fullPath: '/finanzas'
+      preLoaderRoute: typeof AuthenticatedFinanzasRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/equipo': {
+      id: '/_authenticated/equipo'
+      path: '/equipo'
+      fullPath: '/equipo'
+      preLoaderRoute: typeof AuthenticatedEquipoRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/clients': {
+      id: '/_authenticated/clients'
+      path: '/clients'
+      fullPath: '/clients'
+      preLoaderRoute: typeof AuthenticatedClientsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/alertas': {
+      id: '/_authenticated/alertas'
+      path: '/alertas'
+      fullPath: '/alertas'
+      preLoaderRoute: typeof AuthenticatedAlertasRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/agenda': {
+      id: '/_authenticated/agenda'
+      path: '/agenda'
+      fullPath: '/agenda'
+      preLoaderRoute: typeof AuthenticatedAgendaRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
   }
 }

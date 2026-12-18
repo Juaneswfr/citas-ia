@@ -246,3 +246,16 @@
   font: 500 11.5px/1 var(--font-sans);
   color: var(--ink-3);
 }
+
+/* ── Eventos de Google Calendar (solo lectura) ── */
+.day-view__external {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  color: var(--ink-2);
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--steel, var(--ink-3));
+  background: color-mix(in srgb, var(--steel, var(--ink-3)) 8%, transparent);
+}

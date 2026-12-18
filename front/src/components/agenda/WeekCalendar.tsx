@@ -3,6 +3,7 @@ import { addDays, format, getDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import type { CalendarEvent } from '@/hooks/use-appointments';
 import { rangeLabel, type BlockView } from '@/lib/blocks';
+import { externalRange, type ExternalSegment } from '@/lib/external-events';
 import styles from './WeekCalendar.module.css';
 
 const HOURS_START = 7;
@@ -24,6 +25,7 @@ interface WeekCalendarProps {
   /** Horarios bloqueados: se dibujan rayados, debajo de las citas. */
   blocks?: BlockView[];
   onBlockClick?: (block: BlockView) => void;
+  external?: ExternalSegment[];
 }
 
 function yToTime(offsetY: number): { hour: number; min: number } {
@@ -45,7 +47,7 @@ function fmt12(hour: number, min: number): string {
   return `${h}:${String(min).padStart(2, '0')} ${suffix}`;
 }
 
-export function WeekCalendar({ weekStart, cols = 6, events, isLoading = false, onSlotClick, onEventClick, blocks = [], onBlockClick }: WeekCalendarProps) {
+export function WeekCalendar({ weekStart, cols = 6, events, isLoading = false, onSlotClick, onEventClick, blocks = [], onBlockClick, external = [] }: WeekCalendarProps) {
   const today = new Date();
   const todayStr = format(today, 'yyyy-MM-dd');
 
@@ -187,6 +189,27 @@ export function WeekCalendar({ weekStart, cols = 6, events, isLoading = false, o
                 >
                   <div className={styles['week-calendar__block-title']}>Bloqueado</div>
                   {heightPx >= 40 && <div className={styles['week-calendar__block-meta']}>{b.reason || b.who}</div>}
+                </div>
+              );
+            })}
+
+            {/* Eventos de Google Calendar (solo lectura) */}
+            {external.filter(x => x.dayKey === d.dateStr).map(x => {
+              const topPx    = Math.max(0, (x.startMin / 60 - HOURS_START) * PX_PER_HOUR);
+              const bottomPx = Math.min(TOTAL_H, (x.endMin / 60 - HOURS_START) * PX_PER_HOUR);
+              if (bottomPx <= topPx) return null;
+              const heightPx = bottomPx - topPx;
+              return (
+                <div
+                  key={x.key}
+                  className={styles['week-calendar__external']}
+                  style={{ top: topPx, height: heightPx }}
+                  title={`${x.title} · ${x.who} (${externalRange(x)}) — Google Calendar`}
+                  onMouseMove={e => { e.stopPropagation(); setGhost(null); }}
+                  onClick={e => e.stopPropagation()}
+                >
+                  <div className={styles['week-calendar__external-title']}>{x.title}</div>
+                  {heightPx >= 40 && <div className={styles['week-calendar__block-meta']}>{x.who}</div>}
                 </div>
               );
             })}

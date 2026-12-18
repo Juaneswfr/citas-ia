@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { format, startOfMonth, endOfMonth, parseISO, getDaysInMonth, isToday } from 'date-fns';
 import { useAppointments } from '@/hooks/use-appointments';
 import { Button } from '@/components/hilo/primitives';
+import { useCalendarEvents } from '@/hooks/use-calendar-events';
+import { externalSegments } from '@/lib/external-events';
 import styles from './MonthView.module.css';
 
 interface MonthViewProps {
@@ -21,6 +23,19 @@ export function MonthView({ month, onDayClick }: MonthViewProps) {
     from_date: format(monthStart, 'yyyy-MM-dd'),
     to_date: format(monthEnd, 'yyyy-MM-dd'),
   });
+
+  const { data: google } = useCalendarEvents({
+    from_date: format(monthStart, 'yyyy-MM-dd'),
+    to_date: format(monthEnd, 'yyyy-MM-dd'),
+  });
+  const externalByDay = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const s of externalSegments(google?.events ?? [], new Map())) {
+      const day = parseISO(s.dayKey).getDate();
+      counts.set(day, (counts.get(day) ?? 0) + 1);
+    }
+    return counts;
+  }, [google]);
 
   // Las canceladas y las no asistidas no ocupan agenda: no cuentan en el mes.
   const countByDay = useMemo(() => {
@@ -60,7 +75,9 @@ export function MonthView({ month, onDayClick }: MonthViewProps) {
           const date = new Date(month.getFullYear(), month.getMonth(), n);
           const today = isToday(date);
           const cnt = countByDay.get(n) ?? 0;
-          const label = `${format(date, 'd')}${cnt ? `, ${cnt} ${cnt === 1 ? 'cita' : 'citas'}` : ''}`;
+          const ext = externalByDay.get(n) ?? 0;
+          const extText = ext ? `${ext} en Google Calendar` : '';
+          const label = `${format(date, 'd')}${cnt ? `, ${cnt} ${cnt === 1 ? 'cita' : 'citas'}` : ''}${ext ? `, ${extText}` : ''}`;
 
           return (
             <button
@@ -73,14 +90,15 @@ export function MonthView({ month, onDayClick }: MonthViewProps) {
               <span className={`tnum ${styles['month-view__day-num']} ${today ? styles['month-view__day-num--today'] : ''}`}>
                 {n}
               </span>
-              {cnt > 0 && (
+              {(cnt > 0 || ext > 0) && (
                 <span className={styles['month-view__summary']}>
                   <span className={styles['month-view__dots']}>
                     {Array.from({ length: Math.min(cnt, MAX_DOTS) }).map((_, k) => (
                       <span key={k} className={styles['month-view__dot']} />
                     ))}
                   </span>
-                  <span className={styles['month-view__count']}>{cnt} {cnt === 1 ? 'cita' : 'citas'}</span>
+                  {cnt > 0 && <span className={styles['month-view__count']}>{cnt} {cnt === 1 ? 'cita' : 'citas'}</span>}
+                  {ext > 0 && <span className={styles['month-view__count']}>{extText}</span>}
                 </span>
               )}
             </button>

@@ -9,6 +9,8 @@ import { Button, Avatar, Segmented } from '@/components/hilo/primitives';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { useWeekAppointments } from '@/hooks/use-appointments';
 import { useBlocks } from '@/hooks/use-blocks';
+import { useCalendarEvents } from '@/hooks/use-calendar-events';
+import { externalSegments } from '@/lib/external-events';
 import { useTeamMembers } from '@/hooks/use-team';
 import { listCalendars, listChannels } from '@/lib/api/channels';
 import { blockViews, type BlockView } from '@/lib/blocks';
@@ -111,11 +113,22 @@ function AgendaPage() {
     to_date:   format(weekEnd, 'yyyy-MM-dd'),
   });
 
+  // Lo que el equipo puso directo en Google Calendar (solo lectura). Mismo rango que los bloqueos;
+  // la vista Mes lo pide por su cuenta para cubrir el mes completo.
+  const { data: google } = useCalendarEvents({
+    from_date: format(weekStart, 'yyyy-MM-dd'),
+    to_date:   format(weekEnd, 'yyyy-MM-dd'),
+  });
+
   const activeCalendars = calendars.filter(c => c.sync_status === 'active');
   const hasCalendar = activeCalendars.length > 0;
   const blockList = useMemo(
     () => blockViews(blocks, new Map(calendars.map(c => [c.id, c.member_name ?? c.name])), activeCalendars.length),
     [blocks, calendars], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const externalList = useMemo(
+    () => externalSegments(google?.events ?? [], new Map(calendars.map(c => [c.id, c.member_name ?? c.name]))),
+    [google, calendars],
   );
   const hasChannel  = channels.some(c => c.status === 'active');
 
@@ -183,6 +196,13 @@ function AgendaPage() {
         </div>
       )}
 
+      {(google?.failed_calendars.length ?? 0) > 0 && (
+        <div className={styles['agenda-page__alert']}>
+          No se pudo leer Google Calendar de {google!.failed_calendars.length === 1 ? 'un profesional' : `${google!.failed_calendars.length} profesionales`}:
+          sus eventos pueden no verse. Revisa la conexión en Ajustes.
+        </div>
+      )}
+
       {/* ── Team filter ── */}
       {team.length > 0 && (
         <div className={styles['agenda-page__team-filter']}>
@@ -201,7 +221,7 @@ function AgendaPage() {
       {/* ── Views ── */}
       {view === 'day' && (
         <DayView date={anchor} onNewCita={(date) => openNewCita(date)} onEventClick={setSelectedId}
-                 blocks={blockList} onBlockClick={setSelectedBlock} />
+                 blocks={blockList} onBlockClick={setSelectedBlock} external={externalList} />
       )}
       {view === 'week' && (
         <div className={styles['agenda-page__scroll']}>
@@ -214,6 +234,7 @@ function AgendaPage() {
             onEventClick={setSelectedId}
             blocks={blockList}
             onBlockClick={setSelectedBlock}
+            external={externalList}
           />
         </div>
       )}

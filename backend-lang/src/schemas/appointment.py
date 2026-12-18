@@ -94,6 +94,21 @@ class AvailabilityBlockOut(BaseModel):
     created_at: datetime
 
 
+class ExternalEventOut(BaseModel):
+    """Evento creado directo en Google Calendar (solo lectura; no es una cita de Zumit)."""
+    id: str
+    calendar_id: str
+    title: str
+    start_at: datetime
+    end_at: datetime
+    all_day: bool
+
+
+class ExternalEventsOut(BaseModel):
+    events: list[ExternalEventOut]
+    failed_calendars: list[str]
+
+
 class AvailabilityBlockCreated(AvailabilityBlockOut):
     """El bloqueo creado y cuántas citas ya agendadas caen dentro (no se cancelan solas)."""
     appointments_in_range: int = 0

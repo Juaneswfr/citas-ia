@@ -6,6 +6,7 @@ import { Button } from '@/components/hilo/primitives';
 import { useAppointments } from '@/hooks/use-appointments';
 import type { HiloAppointment } from '@/lib/hilo-data';
 import { rangeLabel, type BlockView } from '@/lib/blocks';
+import { externalRange, type ExternalSegment } from '@/lib/external-events';
 import styles from './DayView.module.css';
 
 interface DayViewProps {
@@ -15,6 +16,8 @@ interface DayViewProps {
   /** Bloqueos de la semana en curso; aquí se muestran solo los de este día. */
   blocks?: BlockView[];
   onBlockClick?: (block: BlockView) => void;
+  /** Eventos de Google Calendar de la semana en curso (solo lectura). */
+  external?: ExternalSegment[];
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -22,9 +25,10 @@ const STATUS_LABEL: Record<string, string> = {
   cancelled: 'Cancelada', noshow: 'No asistió', rescheduled: 'Reagendada',
 };
 
-export function DayView({ date, onNewCita, onEventClick, blocks = [], onBlockClick }: DayViewProps) {
+export function DayView({ date, onNewCita, onEventClick, blocks = [], onBlockClick, external = [] }: DayViewProps) {
   const dateKey = format(date, 'yyyy-MM-dd');
   const dayBlocks = blocks.filter((b) => b.dayKey === dateKey);
+  const dayExternal = external.filter((e) => e.dayKey === dateKey);
   const { data, isLoading, isError, refetch } = useAppointments({ from_date: dateKey, to_date: dateKey });
   const appointments = useMemo(
     () => [...(data ?? [])].sort((a, b) => (a.startAt ?? '').localeCompare(b.startAt ?? '')),
@@ -55,6 +59,21 @@ export function DayView({ date, onNewCita, onEventClick, blocks = [], onBlockCli
               </span>
               <span className={styles['day-view__block-tag']}>Bloqueado</span>
             </button>
+          ))}
+        </div>
+      )}
+
+      {dayExternal.length > 0 && (
+        <div className={styles['day-view__blocks']}>
+          {dayExternal.map((e) => (
+            <div key={e.key} className={styles['day-view__external']}>
+              <Icon name="calendar" size={15} />
+              <span className={styles['day-view__block-info']}>
+                <span className={`tnum ${styles['day-view__block-time']}`}>{externalRange(e)}</span>
+                <span className={styles['day-view__block-meta']}>{e.title} · {e.who}</span>
+              </span>
+              <span className={styles['day-view__block-tag']}>Google Calendar</span>
+            </div>
           ))}
         </div>
       )}

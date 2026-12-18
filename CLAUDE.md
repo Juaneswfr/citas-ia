@@ -146,6 +146,15 @@ Horarios de un calendario (un profesional) en los que no se reciben citas. Se cr
 - Rutas: `GET/POST /workspaces/{id}/blocks` y `DELETE …/blocks/{bid}` (crear y borrar exigen `confirmed=true` y rol `manager`). El calendario del bloqueo debe ser del negocio.
 - Front: `lib/blocks.ts` parte cada bloqueo por día y junta los idénticos de varios calendarios en un solo tramo (quitarlo borra todos).
 
+### Eventos puestos directo en Google Calendar (`services/external_events.py`)
+
+Lo que el barbero crea en su Google Calendar **se ve en la Agenda de Zumit** (día, semana y mes), solo lectura.
+
+- Se leen **en vivo** de Google (`GET /workspaces/{id}/calendar-events?from_date&to_date`, `staff`+, máx. 62 días, caché de 30 s en memoria); no se copian a la BD ni hay sincronización que se atrase. No son citas: sin cliente, servicio ni contabilidad.
+- Se omiten los cancelados, los marcados «Disponible» (igual que free/busy) y los que el calendario rechazó. Las citas que creó Zumit se omiten por `appointments.google_event_id` (ya salen como citas). Los de todo el día se anclan a `workspaces.timezone`.
+- Un calendario que Google no responde no tumba a los demás: va en `failed_calendars` y la agenda avisa. Las llamadas síncronas de Google van a un hilo (`CalendarService.list_events`).
+- Solo se lee el calendario `primary` de cada profesional. Front: `lib/external-events.ts`, `hooks/use-calendar-events.ts`.
+
 ### Mover y cancelar citas (`services/appointment_service.py`)
 
 Una sola implementación para el agente y el panel:
@@ -247,7 +256,7 @@ El panel se usa como app en el teléfono. Corte único en **880px**.
 - Reglas globales en `front/src/styles.css`, sección «Móvil»: campos a 16px (evita el zoom de iOS), botones de mínimo 40px, clase `page` para el padding de cada pantalla.
 - Altos con `dvh`, no `vh`. Barras fijas con `env(safe-area-inset-*)`.
 - Un elemento con `position: fixed` (panel, modal) no puede vivir dentro de algo con `transform` o animación de `transform` que quede aplicada: por eso `.page-enter` usa `backwards`.
-- Pendiente para la PWA: manifest, iconos y service worker.
+- **PWA instalable** (Android e iPhone): `public/manifest.webmanifest` (`display: standalone`, iconos 192/512 y maskable, generados con Pillow desde `icono.png` sobre borgoña), `public/sw.js` (mínimo: solo la pantalla `/offline.html` cuando falla una navegación; **no guarda API ni `/zmanager`**) registrado por `lib/pwa.ts` solo en producción. Botón «Instalar app» en `MobileMenu` (`components/pwa/InstallPrompt.tsx`, `hooks/use-install-prompt.ts`): Android usa `beforeinstallprompt`; iPhone no tiene evento, así que muestra los pasos de Safari (Compartir → Agregar a pantalla de inicio) y, en otro navegador de iOS, pide abrir Safari. Se oculta si ya corre instalada o si se descartó (14 días). Nginx sirve `sw.js` y el manifest con `no-cache` (tras cambiarlo: `docker compose restart nginx`). Si cambia `sw.js`, subir `CACHE` a `-v2`. Sin push.
 
 ## Animaciones e interacción
 

@@ -306,6 +306,22 @@ export interface AvailabilityBlockCreated extends AvailabilityBlockOut {
   appointments_in_range: number;
 }
 
+/** Evento creado directo en Google Calendar: solo lectura, no es una cita de Zumit. */
+export interface ExternalEventOut {
+  id: string;
+  calendar_id: string;
+  title: string;
+  start_at: string; // ISO 8601
+  end_at: string;   // ISO 8601
+  all_day: boolean;
+}
+
+export interface ExternalEventsOut {
+  events: ExternalEventOut[];
+  /** Calendarios que Google no respondió: lo que se ve puede estar incompleto. */
+  failed_calendars: string[];
+}
+
 // ── Agent Alerts ──────────────────────────────────────────────────────────────
 
 export interface AgentAlertOut {

@@ -67,6 +67,31 @@ class CalendarService:
         return [(datetime.fromisoformat(b["start"].replace("Z", "+00:00")),
                  datetime.fromisoformat(b["end"].replace("Z", "+00:00"))) for b in busy]
 
+    async def list_events(self, start_at: datetime, end_at: datetime) -> list[dict]:
+        """Eventos del calendario que tocan [start_at, end_at], recurrentes ya expandidos.
+
+        La llamada a Google es síncrona: va a un hilo para no frenar el event loop.
+        """
+        import asyncio
+        client = await self._get_client()
+        calendar_id = self._calendar_id
+
+        def _fetch() -> list[dict]:
+            items: list[dict] = []
+            page_token = None
+            for _ in range(8):  # tope: 8 × 250 eventos
+                result = client.events().list(
+                    calendarId=calendar_id, timeMin=start_at.isoformat(), timeMax=end_at.isoformat(),
+                    singleEvents=True, orderBy="startTime", maxResults=250, pageToken=page_token,
+                ).execute()
+                items.extend(result.get("items", []))
+                page_token = result.get("nextPageToken")
+                if not page_token:
+                    break
+            return items
+
+        return await asyncio.to_thread(_fetch)
+
     async def create_event(
         self,
         appointment_data,
