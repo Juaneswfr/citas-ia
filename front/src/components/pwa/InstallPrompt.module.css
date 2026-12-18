@@ -1,0 +1,61 @@
+/* Instalar la app (PWA): botón del menú móvil y hoja de pasos para iPhone. */
+
+.install {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-1);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.install__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.install__text strong { font: 600 14px/1.2 var(--font-sans); }
+.install__text small { font: 400 12px/1.2 var(--font-sans); color: var(--ink-3); }
+
+.sheet__overlay { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, 0.45); }
+
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 71;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 20px calc(20px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-radius: 20px 20px 0 0;
+  box-shadow: var(--shadow-lg);
+  outline: none;
+}
+
+.sheet__handle {
+  width: 40px;
+  height: 4px;
+  margin: 10px auto 2px;
+  border-radius: var(--r-full);
+  background: var(--line-strong);
+}
+
+.sheet__title { margin: 0; font: 400 22px/1.2 var(--font-serif); color: var(--ink-1); }
+.sheet__note, .sheet__steps { margin: 0; color: var(--ink-2); font: 400 14.5px/1.5 var(--font-sans); }
+.sheet__steps { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+
+.sheet__ok {
+  min-height: 46px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--ink-1);
+  color: #fff;
+  font: 600 14px/1 var(--font-sans);
+  cursor: pointer;
+}

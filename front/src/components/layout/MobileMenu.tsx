@@ -3,6 +3,7 @@ import { Icon } from '@/components/hilo/icons';
 import { Avatar } from '@/components/hilo/primitives';
 import { visibleNav } from '@/lib/nav';
 import { roleLabel } from '@/lib/roles';
+import { InstallPrompt } from '@/components/pwa/InstallPrompt';
 import styles from './MobileMenu.module.css';
 
 interface MobileMenuProps {
@@ -97,6 +98,8 @@ export function MobileMenu({
                 </span>
               </button>
             )}
+
+            <InstallPrompt onDone={() => onOpenChange(false)} />
 
             <div className={styles.menu__user}>
               <Avatar name={ownerName} initials={ownerInitials} hue="wine" size={36} />
