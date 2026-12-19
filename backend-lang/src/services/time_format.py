@@ -32,7 +32,11 @@ def free_spans(win_start: datetime, win_end: datetime, busy: list[tuple[datetime
     Lo que ya pasó se descarta: el primer inicio posible es el siguiente múltiplo de 15 min tras `now`.
     """
     dur = timedelta(minutes=duration_min)
-    cursor = _ceil(max(win_start, now))
+    # Google entrega los ocupados en UTC. Se pasan a la zona de la ventana: `fmt_12h` imprime `.hour` tal cual,
+    # y un tramo que empezaba o terminaba en un evento salía 5 h corrido (hasta «11:00 pm» en un negocio que cierra a las 8).
+    tz = win_start.tzinfo
+    busy = [(s.astimezone(tz), e.astimezone(tz)) for s, e in busy]
+    cursor = _ceil(max(win_start, now).astimezone(tz))
     spans: list[tuple[datetime, datetime]] = []
     for b_start, b_end in sorted(busy):
         if b_end <= cursor:

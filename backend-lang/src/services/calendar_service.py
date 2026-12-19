@@ -44,6 +44,15 @@ class CalendarService:
         Raises:
             Exception: Si la API de Google no responde (el caller debe manejar).
         """
+        return len(await self._busy(start_at, end_at)) == 0
+
+    async def _busy(self, start_at: datetime, end_at: datetime) -> list[dict]:
+        """Bloques ocupados según free/busy. Falla cerrado: si Google no da una respuesta confiable, lanza.
+
+        Se pide `primary` pero Google puede devolver el resultado bajo la clave del correo real; leer solo
+        `calendars["primary"]` daba `{}` y todo el día salía «libre». Se pidió un único calendario, así que
+        se toma el que venga. Un `errors` del calendario (notFound, etc.) tampoco puede leerse como «libre».
+        """
         client = await self._get_client()
         body = {
             "timeMin": start_at.isoformat(),
@@ -51,19 +60,19 @@ class CalendarService:
             "items": [{"id": self._calendar_id}],
         }
         result = client.freebusy().query(body=body).execute()
-        busy = result.get("calendars", {}).get(self._calendar_id, {}).get("busy", [])
-        return len(busy) == 0
+        calendars = result.get("calendars") or {}
+        entry = calendars.get(self._calendar_id)
+        if entry is None and len(calendars) == 1:
+            entry = next(iter(calendars.values()))
+        if entry is None:
+            raise RuntimeError(f"free/busy sin datos para el calendario {self._calendar_id!r}")
+        if entry.get("errors"):
+            raise RuntimeError(f"free/busy con errores: {entry['errors']}")
+        return entry.get("busy", [])
 
     async def busy_intervals(self, start_at: datetime, end_at: datetime) -> list[tuple[datetime, datetime]]:
         """Intervalos ocupados del calendario en [start_at, end_at) con una sola consulta free/busy."""
-        client = await self._get_client()
-        body = {
-            "timeMin": start_at.isoformat(),
-            "timeMax": end_at.isoformat(),
-            "items": [{"id": self._calendar_id}],
-        }
-        result = client.freebusy().query(body=body).execute()
-        busy = result.get("calendars", {}).get(self._calendar_id, {}).get("busy", [])
+        busy = await self._busy(start_at, end_at)
         return [(datetime.fromisoformat(b["start"].replace("Z", "+00:00")),
                  datetime.fromisoformat(b["end"].replace("Z", "+00:00"))) for b in busy]
 

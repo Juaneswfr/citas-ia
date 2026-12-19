@@ -52,3 +52,15 @@ def test_fmt_spans_has_no_24h_times():
 def test_to_12h_text_converts_afternoon_times_only():
     assert to_12h_text("Tengo a las 15:00 y a las 16:30, o 9:00 am; el 13/11 también 12:00") == \
         "Tengo a las 3:00 pm y a las 4:30 pm, o 9:00 am; el 13/11 también 12:00"
+
+
+def test_free_spans_with_busy_in_utc_prints_local_time():
+    """Google entrega los ocupados en UTC: los tramos deben salir en la hora del negocio (caso Juan Aguilar)."""
+    from datetime import timezone
+    bog = ZoneInfo("America/Bogota")
+    win_start, win_end = datetime(2026, 12, 21, 9, 0, tzinfo=bog), datetime(2026, 12, 21, 20, 0, tzinfo=bog)
+    # ocupado 12:00-14:00 Bogotá = 17:00-19:00 UTC
+    busy = [(datetime(2026, 12, 21, 17, 0, tzinfo=timezone.utc), datetime(2026, 12, 21, 19, 0, tzinfo=timezone.utc))]
+    now = datetime(2026, 12, 19, 8, 0, tzinfo=bog)
+    spans = free_spans(win_start, win_end, busy, now, 45)
+    assert [(fmt_12h(a), fmt_12h(b)) for a, b in spans] == [("9:00 am", "12:00 pm"), ("2:00 pm", "8:00 pm")]
