@@ -4,6 +4,9 @@ Unanswered Worker — red de seguridad para chats donde el cliente escribió y e
 Cada minuto busca conversaciones en `state='awaiting_agent'` cuyo último mensaje del cliente tiene más
 de 3 minutos. Reintenta el agente UNA vez; si tras el reintento sigue sin respuesta, la conversación pasa
 a `needs_human` y se deja una alerta `warning` para el equipo. Candado en BD: solo un proceso actúa.
+
+No actúa donde el agente calla a propósito (pausa global o por cliente, negocio suspendido, plan sin servicio,
+fuera del horario del agente): eso no es un fallo (`agent_guard.silenced_reason`).
 """
 import asyncio
 import logging
@@ -30,6 +33,8 @@ _STUCK = f"""
     FROM conversations c
     JOIN customers cu ON cu.id = c.customer_id
     WHERE c.state = 'awaiting_agent'
+      AND COALESCE((SELECT ac.agent_enabled FROM agent_config ac WHERE ac.workspace_id = c.workspace_id), TRUE)
+      AND COALESCE((SELECT w.is_active FROM workspaces w WHERE w.id = c.workspace_id), TRUE)
       AND c.last_message_at < NOW() - INTERVAL '{_MIN_AGE}'
       AND c.last_message_at > NOW() - INTERVAL '{_MAX_AGE}'
       AND cu.agent_enabled IS NOT FALSE
@@ -70,6 +75,12 @@ async def run_pass() -> int:
             for conv in rows:
                 text_in = conv.pop("last_text", None)
                 try:
+                    # Silencio a propósito (plan, horario del agente…): no es un fallo, no se reintenta ni se alerta.
+                    async with AsyncSessionLocal() as db:
+                        why = await agent_guard.silenced_reason(db, conv["workspace_id"], conv["customer_id"])
+                    if why:
+                        log.info("[unanswered] omitida, el agente calla a propósito (%s) | conv=%s", why, conv["id"])
+                        continue
                     if text_in:
                         async with _conversation_lock(str(conv["id"])):
                             await AgentService.run(conversation=conv, message=text_in)

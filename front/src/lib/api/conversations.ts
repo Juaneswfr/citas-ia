@@ -2,7 +2,7 @@
 
 import { apiFetch } from './client';
 import type { CustomerSummary } from '../types/customer-summary';
-import type { CustomerCreate, CustomerOut, CustomerUpdate, ConversationOut, MessageOut } from '../types/api';
+import type { CustomerCreate, CustomerOut, CustomerUpdate, ConversationHit, ConversationOut, MessageOut } from '../types/api';
 
 // ── Customers ─────────────────────────────────────────────────────────────────
 
@@ -79,5 +79,12 @@ export async function sendMessage(
   return apiFetch<MessageOut>(
     `/workspaces/${workspaceId}/conversations/${conversationId}/messages`,
     { method: 'POST', body: JSON.stringify({ text }) },
+  );
+}
+
+/** GET /workspaces/{workspaceId}/conversations/search — por cliente (nombre, teléfono) o por texto de un mensaje */
+export async function searchConversations(workspaceId: string, q: string): Promise<ConversationHit[]> {
+  return apiFetch<ConversationHit[]>(
+    `/workspaces/${workspaceId}/conversations/search?q=${encodeURIComponent(q)}`,
   );
 }

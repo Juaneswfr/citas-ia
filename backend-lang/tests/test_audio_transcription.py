@@ -176,7 +176,7 @@ def chat(monkeypatch):
                           download=OGG, download_error=None, transcript="quiero cita mañana",
                           key="g-test", no_answer=False)
 
-    async def find_or_create(customer_phone, phone_number_id):
+    async def find_or_create(customer_phone, phone_number_id, whatsapp_name=None):
         return {"id": "conv-1", "workspace_id": "ws-1", "channel_id": "ch-1", "customer_id": "c-1"}
 
     async def save_message(**k):

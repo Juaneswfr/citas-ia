@@ -43,9 +43,12 @@ export interface ReceiptDetailOut extends ReceiptOut {
   suggested_order_id: string | null;
 }
 
+/** Con `sales_order_id` cobra esa venta; sin ella registra un ingreso suelto y `description` (motivo) es obligatoria. */
 export interface ReceiptApprove {
-  sales_order_id: string;
+  sales_order_id?: string | null;
   amount_cop: number;
   method: PaymentMethod;
   occurred_on?: string | null;
+  category_id?: string | null;
+  description?: string | null;
 }

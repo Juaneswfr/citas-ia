@@ -25,7 +25,7 @@ from sqlalchemy import text
 
 from core.config import get_settings
 from core.database import AsyncSessionLocal
-from services import audio_transcription, audio_usage, followup_service, followup_templates as ft, receipt_service
+from services import attachment_service, audio_transcription, audio_usage, followup_service, followup_templates as ft, receipt_service
 from services.agent_service import AgentService
 from services.conversation_service import ConversationService
 from services.whatsapp_provider import KapsoProvider, ProviderError
@@ -80,6 +80,28 @@ def parse_message(msg: dict) -> dict:
     if mtype in _IGNORED or not mtype:
         return {"kind": "ignore"}
     return {"kind": "other", "type": mtype}
+
+
+def extract_profile_name(item: dict) -> Optional[str]:
+    """Nombre del perfil de WhatsApp del cliente, si el evento lo trae.
+
+    Meta lo manda en `contacts[].profile.name`; Kapso puede reenviarlo ahí o en `conversation.contact_name`.
+    Se miran los sitios conocidos. Si no aparece en ninguno se deja una línea con los nombres de las
+    llaves (nunca los valores) para ubicar dónde llega de verdad.
+    """
+    msg = item.get("message") or {}
+    conv = item.get("conversation") or {}
+    candidates: list = [conv.get("contact_name"), (msg.get("kapso") or {}).get("contact_name"),
+                        (item.get("contact") or {}).get("name")]
+    for contacts in (item.get("contacts"), msg.get("contacts")):
+        for c in contacts if isinstance(contacts, list) else []:
+            if isinstance(c, dict):
+                candidates.append((c.get("profile") or {}).get("name"))
+    for value in candidates:
+        if isinstance(value, str) and value.strip():
+            return value.strip()[:120]
+    log.info("[inbound] sin nombre de perfil | item=%s | conversation=%s", sorted(item), sorted(conv))
+    return None
 
 
 async def _auto_reply_allowed(workspace_id: str, customer_id: Optional[str]) -> bool:
@@ -141,12 +163,44 @@ async def _reply_once(conversation: dict, body: str) -> None:
     await _reply(conversation, body)
 
 
-async def _save_inbound(conversation: dict, content: str, message_type: str = "text") -> dict:
-    return await ConversationService.save_message(
+async def _store_media(workspace_id: str, data: Optional[bytes]) -> Optional[tuple[str, str, int]]:
+    """Guarda en disco el archivo de un mensaje (foto, audio, documento) para que el equipo lo vea en el chat.
+
+    Devuelve (storage_key, tipo, bytes) o None. Nunca lanza: si no se puede guardar, el mensaje queda con su etiqueta.
+    """
+    if not data:
+        return None
+    try:
+        kind = attachment_service.detect_chat_media_type(data)
+        if not kind:
+            return None
+        key = await attachment_service.store_file(workspace_id, data, kind, folder="chat")
+        return key, kind, len(data)
+    except Exception as exc:
+        log.warning("[inbound] no se guardó el archivo del chat | workspace=%s | err=%s", workspace_id, type(exc).__name__)
+        return None
+
+
+async def _attach(saved: dict, workspace_id: str, stored: Optional[tuple[str, str, int]]) -> None:
+    """Liga el archivo al mensaje; si no se pudo, borra el archivo para no dejarlo huérfano."""
+    if not stored or not saved.get("id"):
+        return
+    if not await ConversationService.attach_media(str(saved["id"]), workspace_id, *stored):
+        try:
+            attachment_service.remove_file(stored[0])
+        except Exception:
+            pass
+
+
+async def _save_inbound(conversation: dict, content: str, message_type: str = "text",
+                        media: Optional[tuple[str, str, int]] = None) -> dict:
+    saved = await ConversationService.save_message(
         conversation_id=conversation["id"], workspace_id=conversation["workspace_id"],
         channel_id=conversation["channel_id"], customer_id=conversation.get("customer_id"),
         direction="inbound", sender_type="customer", content=content, message_type=message_type,
     )
+    await _attach(saved, conversation["workspace_id"], media)
+    return saved
 
 
 def _is_uuid(value: str) -> bool:
@@ -192,6 +246,8 @@ async def _handle_media(conversation: dict, parsed: dict, phone_number_id: str) 
         conversation_id=conversation["id"], message_id=saved.get("id"),
         media_id=parsed["media_id"], phone_number_id=phone_number_id,
     )
+    await _attach(saved, conversation["workspace_id"],
+                  await _store_media(conversation["workspace_id"], result.get("data")))
     outcome = result["outcome"]
     if outcome == "receipt":
         amount = result.get("amount_cop")
@@ -226,6 +282,7 @@ async def _handle_audio(conversation: dict, parsed: dict, phone_number_id: str) 
 
     notice: Optional[str] = None
     transcript: Optional[str] = None
+    stored = None
     try:
         provider = KapsoProvider(settings.kapso_api_key, settings.kapso_base_url)
         data = await provider.download_media(
@@ -234,6 +291,8 @@ async def _handle_audio(conversation: dict, parsed: dict, phone_number_id: str) 
         notice = AUDIO_TOO_LONG if e.error == "too_large" else FILE_ERROR
         log.error("[inbound] no se pudo descargar el audio | workspace=%s | err=%s", conversation["workspace_id"], e.error)
     else:
+        # Se guarda antes de transcribir: el equipo puede escucharlo aunque la transcripción falle.
+        stored = await _store_media(conversation["workspace_id"], data)
         result = await audio_transcription.transcribe(data)
         if result is not None:
             # Se cobra aunque no haya voz (silencio): se registra antes de decidir qué se le responde al cliente.
@@ -243,13 +302,13 @@ async def _handle_audio(conversation: dict, parsed: dict, phone_number_id: str) 
             notice = AUDIO_UNREADABLE
 
     if not transcript:
-        await _save_inbound(conversation, label, "audio")
+        await _save_inbound(conversation, label, "audio", stored)
         # El aviso de «muy largo» o «no entendí» no se repite si ya fue lo último que se le dijo.
         await (_reply if notice == FILE_ERROR else _reply_once)(conversation, notice or AUDIO_UNREADABLE)
         return
 
     # El chat del equipo muestra lo que dijo el cliente, marcado como voz.
-    await _save_inbound(conversation, f"🎤 {transcript}", "audio")
+    await _save_inbound(conversation, f"🎤 {transcript}", "audio", stored)
     async with _conversation_lock(str(conversation["id"])):
         await AgentService.run(conversation=conversation, message=transcript)
 
@@ -281,12 +340,22 @@ async def handle_kapso_sent(item: dict) -> None:
     wamid = str(msg.get("id") or "")
     if wamid and await ConversationService.message_exists(conversation["workspace_id"], wamid):
         return
-    await ConversationService.save_message(
+    stored = None
+    if parsed.get("media_id") and parsed["kind"] in ("media", "audio"):  # lo que el negocio mandó desde su celular
+        try:
+            s = get_settings()
+            data = await KapsoProvider(s.kapso_api_key, s.kapso_base_url).download_media(
+                parsed["media_id"], str(phone_number_id), audio_transcription.MAX_AUDIO_BYTES)
+            stored = await _store_media(conversation["workspace_id"], data)
+        except Exception as exc:  # falla abierto: el mensaje se guarda igual con su etiqueta
+            log.warning("[inbound] no se descargó el archivo del celular | err=%s", type(exc).__name__)
+    saved = await ConversationService.save_message(
         conversation_id=conversation["id"], workspace_id=conversation["workspace_id"],
         channel_id=conversation["channel_id"], customer_id=conversation.get("customer_id"),
         direction="outbound", sender_type="human", content=content, message_type=message_type,
         provider_message_id=wamid or None, sent_via="business_app",
     )
+    await _attach(saved, conversation["workspace_id"], stored)
 
 
 _LOCKS: dict[str, asyncio.Lock] = {}
@@ -328,7 +397,8 @@ async def handle_kapso_message(item: dict) -> None:
         return
 
     conversation = await ConversationService.find_or_create(
-        customer_phone=customer_phone, phone_number_id=phone_number_id)
+        customer_phone=customer_phone, phone_number_id=phone_number_id,
+        whatsapp_name=extract_profile_name(item))
     conversation["customer_phone"] = customer_phone
 
     if parsed["kind"] == "text":

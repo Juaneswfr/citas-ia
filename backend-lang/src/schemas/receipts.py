@@ -3,7 +3,7 @@ from datetime import date, datetime
 from typing import Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from schemas.accounting import PaymentMethod
 
@@ -50,11 +50,25 @@ class ReceiptDetailOut(ReceiptOut):
 
 
 class ReceiptApprove(BaseModel):
-    """Datos confirmados por el negocio al aprobar: registran el cobro."""
-    sales_order_id: UUID
+    """Datos confirmados por el negocio al aprobar: registran el cobro.
+
+    Con `sales_order_id` se cobra esa venta. Sin ella se registra un ingreso suelto («otro ingreso»):
+    el motivo (`description`) es obligatorio y la categoría, si falta, es «Otros ingresos».
+    """
+    sales_order_id: Optional[UUID] = None
     amount_cop: int = Field(..., gt=0)
     method: PaymentMethod = "transfer"
     occurred_on: Optional[date] = None
+    category_id: Optional[UUID] = None
+    description: Optional[str] = Field(None, max_length=200)
+
+    @model_validator(mode="after")
+    def _needs_order_or_reason(self):
+        if self.description is not None:
+            self.description = self.description.strip() or None
+        if self.sales_order_id is None and not self.description:
+            raise ValueError("Indica la venta o el motivo del ingreso.")
+        return self
 
 
 class ReceiptReject(BaseModel):

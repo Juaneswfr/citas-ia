@@ -7,9 +7,12 @@ import { es } from "date-fns/locale";
 import { Icon } from "@/components/hilo/icons";
 import { Avatar, Button, Dot, Tag } from "@/components/hilo/primitives";
 import { fmtCOP } from "@/lib/hilo-data";
-import { useConversations, useMessages } from "@/hooks/use-conversations";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useConversationSearch, useConversations, useMessages } from "@/hooks/use-conversations";
 import { useCustomers } from "@/hooks/use-customers";
 import { MessageComposer } from "@/components/mensajes/MessageComposer";
+import { MediaBubble } from "@/components/mensajes/MediaBubble";
+import { CustomerName } from "@/components/mensajes/CustomerName";
 import { AgentToggle } from "@/components/mensajes/AgentToggle";
 import type { ConversationOut, MessageOut } from "@/lib/types/api";
 import type { HiloClient } from "@/lib/hilo-data";
@@ -29,13 +32,13 @@ function relativeTime(iso: string | null | undefined): string {
   catch { return '—'; }
 }
 
-interface ConvRow { conv: ConversationOut; client: HiloClient | undefined; }
+interface ConvRow { conv: ConversationOut; client: HiloClient | undefined; snippet?: string | null; messageId?: string | null; }
 
 // ── Fila de conversación ───────────────────────────────────────────────────
 
 function ConversationItem({ row, active, onClick }: { row: ConvRow; active: boolean; onClick: () => void }) {
-  const { conv, client } = row;
-  const name   = client?.name ?? conv.customer_id.slice(0, 8);
+  const { conv, client, snippet } = row;
+  const name   = client?.name ?? 'Cliente';
   const time   = relativeTime(conv.last_message_at);
   const intent = conv.current_intent ?? conv.status;
 
@@ -70,8 +73,16 @@ function ConversationItem({ row, active, onClick }: { row: ConvRow; active: bool
           <span style={{ font: '400 10.5px/1 var(--font-mono)', color: 'var(--ink-4)', flexShrink: 0 }}>{time}</span>
         </div>
 
+        {/* Fragmento del mensaje que coincidió con la búsqueda */}
+        {snippet && (
+          <div style={{ font: '400 12px/1.3 var(--font-sans)', color: 'var(--ink-2)', marginTop: 2,
+            overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+            {snippet}
+          </div>
+        )}
+
         {/* Intent o teléfono */}
-        {intent && (
+        {!snippet && intent && (
           <div style={{ font: '400 12px/1.3 var(--font-sans)', color: 'var(--ink-3)', marginTop: 2,
             whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {intent}
@@ -132,20 +143,29 @@ function messageOrigin(msg: MessageOut): { icon: string; label: string } | null 
   return null;
 }
 
-function MessageBubble({ msg }: { msg: MessageOut }) {
+// Mensajes de antes de que el chat guardara archivos: se dice claro que no se puede ver.
+function legacyMediaLabel(msg: MessageOut): string | null {
+  if (msg.has_media) return null;
+  const labels: Record<string, string> = { '[imagen]': 'Imagen', '[audio]': 'Audio', '[documento]': 'Documento' };
+  const what = labels[msg.content ?? ''];
+  return what ? `${what} (archivo no disponible)` : null;
+}
+
+function MessageBubble({ msg, highlight }: { msg: MessageOut; highlight?: boolean }) {
   const isAgent = msg.direction === 'outbound';
   const time = msg.sent_at ?? msg.received_at ?? msg.created_at;
   const origin = messageOrigin(msg);
   return (
-    <div style={{ alignSelf: isAgent ? 'flex-end' : 'flex-start', maxWidth: '85%',
-      padding: '8px 12px',
+    <div id={`msg-${msg.id}`} style={{ alignSelf: isAgent ? 'flex-end' : 'flex-start', maxWidth: '85%',
+      padding: '8px 12px', outline: highlight ? '2px solid var(--mustard)' : 'none', outlineOffset: 2,
       borderRadius: isAgent ? '13px 13px 4px 13px' : '13px 13px 13px 4px',
       background: isAgent ? 'var(--wine)' : 'var(--surface-2)',
       color: isAgent ? 'var(--wine-fg)' : 'var(--ink-1)',
       border: isAgent ? '0' : '1px solid var(--line)',
       font: '400 13px/1.4 var(--font-sans)',
     }}>
-      {msg.content ?? '[media]'}
+      {msg.has_media && <MediaBubble msg={msg} />}
+      {legacyMediaLabel(msg) ?? (msg.has_media && /^\[(imagen|audio|documento)\]$/.test(msg.content ?? '') ? null : (msg.content ?? '[media]'))}
       {time && (
         <div style={{ font: '400 10px/1 var(--font-mono)', marginTop: 4,
           color: isAgent ? 'rgba(255,255,255,0.55)' : 'var(--ink-4)',
@@ -164,20 +184,29 @@ function MessageBubble({ msg }: { msg: MessageOut }) {
 
 // ── Detalle de conversación ────────────────────────────────────────────────
 
-function ConversationDetail({ conv, client, onBack }: {
+function ConversationDetail({ conv, client, onBack, focusMessageId }: {
   conv: ConversationOut;
   client: HiloClient | undefined;
+  /** Mensaje al que se llegó desde el buscador: se desplaza hasta él y se resalta. */
+  focusMessageId?: string | null;
   /** Solo en móvil: vuelve a la lista de conversaciones. */
   onBack?: () => void;
 }) {
   const { data: messages = [], isLoading } = useMessages(conv.id);
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  const [flash, setFlash] = useState<string | null>(null);
   useEffect(() => {
+    if (focusMessageId && messages.some(m => m.id === focusMessageId)) {
+      document.getElementById(`msg-${focusMessageId}`)?.scrollIntoView({ block: 'center' });
+      setFlash(focusMessageId);
+      const t = setTimeout(() => setFlash(null), 2500);
+      return () => clearTimeout(t);
+    }
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length]);
+  }, [messages.length, focusMessageId]);
 
-  const name = client?.name ?? conv.customer_id.slice(0, 8);
+  const name = client?.name ?? 'Cliente';
   const phone = client?.phone ?? '';
   const sorted = [...messages].sort(
     (a, b) => (a.sent_at ?? a.received_at ?? a.created_at).localeCompare(b.sent_at ?? b.received_at ?? b.created_at),
@@ -195,7 +224,9 @@ function ConversationDetail({ conv, client, onBack }: {
           <Avatar name={name} hue={client ? STATUS_HUE[client.status] : 'wine'} size={38} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ font: '500 15px/1.2 var(--font-sans)', color: 'var(--ink-1)' }}>{name}</span>
+              {client
+                ? <CustomerName customerId={conv.customer_id} name={name} hasSavedName={client.hasSavedName} />
+                : <span style={{ font: '500 15px/1.2 var(--font-sans)', color: 'var(--ink-1)' }}>{name}</span>}
               {client?.status && (
                 <Tag hue={STATUS_HUE[client.status]} style={{ fontSize: 11 }}>{client.status}</Tag>
               )}
@@ -245,7 +276,7 @@ function ConversationDetail({ conv, client, onBack }: {
             Sin mensajes aún
           </div>
         ) : (
-          sorted.map(msg => <MessageBubble key={msg.id} msg={msg} />)
+          sorted.map(msg => <MessageBubble key={msg.id} msg={msg} highlight={msg.id === flash} />)
         )}
         <div ref={bottomRef} />
       </div>
@@ -274,6 +305,16 @@ function StatChip({ icon, label, accent }: { icon: string; label: string; accent
   );
 }
 
+function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={active} style={{
+      padding: '4px 10px', borderRadius: 'var(--r-full)', cursor: 'pointer', font: '500 11.5px/1 var(--font-sans)',
+      border: `1px solid ${active ? 'var(--wine)' : 'var(--line)'}`,
+      background: active ? 'var(--wine-50)' : 'var(--surface-2)', color: active ? 'var(--wine)' : 'var(--ink-2)',
+    }}>{children}</button>
+  );
+}
+
 function EmptyConversation() {
   return (
     <div style={{ display: 'grid', placeItems: 'center', height: '100%' }}>
@@ -294,6 +335,13 @@ function EmptyConversation() {
 
 function MessagesPage() {
   const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
+  const [focusMessageId, setFocusMessageId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [onlyPaused, setOnlyPaused] = useState(false);
+  const [onlyReview, setOnlyReview] = useState(false);
+  const term = query.trim();
+  const debounced = useDebouncedValue(term, 300);
+  const { data: serverHits = [], isFetching: searching } = useConversationSearch(debounced);
   const isMobile = useIsMobile();
 
   const { data: conversations = [], isLoading: convsLoading, isError: convsError } = useConversations();
@@ -305,11 +353,30 @@ function MessagesPage() {
 
   const clientMap = new Map<string, HiloClient>(clients.map(c => [c.id, c]));
 
-  const rows: ConvRow[] = [...conversations]
+  const allRows: ConvRow[] = [...conversations]
     .sort((a, b) => (b.last_message_at ?? '').localeCompare(a.last_message_at ?? ''))
     .map(conv => ({ conv, client: clientMap.get(conv.customer_id) }));
 
-  const selectedRow = rows.find(r => r.conv.id === selectedConvId);
+  // Con texto escrito: coincidencia inmediata por nombre o teléfono + lo que responde el servidor (texto de mensajes).
+  const searchActive = term.length >= 2;
+  const hitByConv = new Map(serverHits.map(h => [h.conversation_id, h]));
+  const digits = term.replace(/\D/g, '');
+  const lower = term.toLowerCase();
+  const rows: ConvRow[] = allRows
+    .filter(r => !onlyPaused || (r.client && !r.client.agent_enabled))
+    .filter(r => !onlyReview || r.conv.needs_review)
+    .map(r => {
+      const hit = debounced === term ? hitByConv.get(r.conv.id) : undefined;
+      return hit?.matched === 'message' ? { ...r, snippet: hit.snippet, messageId: hit.message_id } : r;
+    })
+    .filter(r => {
+      if (!searchActive) return true;
+      const localMatch = !!r.client && (r.client.name.toLowerCase().includes(lower)
+        || (digits.length >= 3 && r.client.phone.replace(/\D/g, '').includes(digits)));
+      return localMatch || hitByConv.has(r.conv.id);
+    });
+
+  const selectedRow = allRows.find(r => r.conv.id === selectedConvId);
   const showDetail = !isMobile || !!selectedConvId;
 
   return (
@@ -321,6 +388,29 @@ function MessagesPage() {
           borderRight: '1px solid var(--line)', background: 'var(--paper)', height: '100%' }}>
           <div style={{ padding: '18px 16px 14px', borderBottom: '1px solid var(--line)' }}>
             <h2 style={{ margin: 0, font: '400 24px/1 var(--font-serif)', color: 'var(--ink-1)' }}>Conversaciones</h2>
+            <div style={{ position: 'relative', marginTop: 12 }}>
+              <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--ink-4)', display: 'inline-flex' }}>
+                <Icon name="search" size={14} />
+              </span>
+              <input
+                type="search" value={query} onChange={e => setQuery(e.target.value)}
+                placeholder="Buscar cliente, teléfono o mensaje" aria-label="Buscar conversaciones"
+                style={{ width: '100%', boxSizing: 'border-box', padding: '8px 30px 8px 30px',
+                  border: '1px solid var(--line)', borderRadius: 'var(--r-md)', background: 'var(--surface)',
+                  color: 'var(--ink-1)', font: '400 13px/1.2 var(--font-sans)' }}
+              />
+              {query && (
+                <button type="button" onClick={() => setQuery('')} aria-label="Borrar búsqueda"
+                  style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', border: 0,
+                    background: 'transparent', cursor: 'pointer', color: 'var(--ink-3)', display: 'inline-flex', padding: 4 }}>
+                  <Icon name="x" size={14} />
+                </button>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+              <FilterChip active={onlyPaused} onClick={() => setOnlyPaused(v => !v)}>Agente en pausa</FilterChip>
+              <FilterChip active={onlyReview} onClick={() => setOnlyReview(v => !v)}>Necesita revisión</FilterChip>
+            </div>
           </div>
           <div style={{ flex: 1, overflowY: 'auto' }}>
             {convsLoading ? (
@@ -337,7 +427,9 @@ function MessagesPage() {
               </div>
             ) : rows.length === 0 ? (
               <div style={{ padding: '40px 16px', textAlign: 'center', color: 'var(--ink-3)', font: '400 13px/1.4 var(--font-sans)' }}>
-                Sin conversaciones aún
+                {searchActive
+                  ? (searching ? 'Buscando…' : `Nada coincide con "${term}"`)
+                  : onlyPaused || onlyReview ? 'Ninguna conversación con esos filtros' : 'Sin conversaciones aún'}
               </div>
             ) : (
               rows.map(row => (
@@ -345,7 +437,7 @@ function MessagesPage() {
                   key={row.conv.id}
                   row={row}
                   active={selectedConvId === row.conv.id}
-                  onClick={() => setSelectedConvId(row.conv.id)}
+                  onClick={() => { setSelectedConvId(row.conv.id); setFocusMessageId(row.messageId ?? null); }}
                 />
               ))
             )}
@@ -360,6 +452,7 @@ function MessagesPage() {
             <ConversationDetail
               conv={selectedRow.conv}
               client={selectedRow.client}
+              focusMessageId={focusMessageId}
               onBack={isMobile ? () => setSelectedConvId(null) : undefined}
             />
           ) : (

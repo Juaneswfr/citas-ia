@@ -21,7 +21,8 @@ log = logging.getLogger(__name__)
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_PER_MOVEMENT = 5
-_EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "application/pdf": ".pdf"}
+_EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "application/pdf": ".pdf",
+               "audio/ogg": ".ogg", "audio/mpeg": ".mp3", "audio/mp4": ".m4a", "audio/amr": ".amr", "audio/aac": ".aac"}
 _COLUMNS = "id, movement_id, original_name, content_type, size_bytes, created_at"
 
 
@@ -35,6 +36,30 @@ def detect_content_type(data: bytes) -> Optional[str]:
         return "image/webp"
     if data.startswith(b"%PDF-"):
         return "application/pdf"
+    return None
+
+
+def detect_chat_media_type(data: bytes) -> Optional[str]:
+    """Como detect_content_type, más los audios que manda WhatsApp (ogg/opus, mp3, m4a, amr, aac).
+
+    Solo para los archivos del chat: los comprobantes de Finanzas siguen sin admitir audio.
+    """
+    kind = detect_content_type(data)
+    if kind:
+        return kind
+    if data.startswith(b"OggS"):
+        return "audio/ogg"
+    if data.startswith(b"#!AMR"):
+        return "audio/amr"
+    if data[4:8] == b"ftyp":
+        return "audio/mp4"
+    if data.startswith(b"ID3"):
+        return "audio/mpeg"
+    if len(data) > 2 and data[0] == 0xFF:
+        if data[1] & 0xF6 == 0xF0:
+            return "audio/aac"  # ADTS
+        if data[1] & 0xE0 == 0xE0:
+            return "audio/mpeg"
     return None
 
 

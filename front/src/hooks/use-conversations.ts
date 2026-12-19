@@ -3,8 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth-context';
-import { listConversations, listMessages, sendMessage } from '@/lib/api/conversations';
-import type { ConversationOut, MessageOut } from '@/lib/types/api';
+import { listConversations, listMessages, searchConversations, sendMessage } from '@/lib/api/conversations';
+import type { ConversationHit, ConversationOut, MessageOut } from '@/lib/types/api';
 
 const STALE = 30 * 1000; // 30 seg (las conversaciones cambian frecuentemente)
 // El chat se actualiza solo: no hay websockets, se vuelve a consultar cada pocos segundos.
@@ -67,5 +67,16 @@ export function useSendMessage(conversationId: string) {
       // Si WhatsApp cerró la ventana, la lista trae el estado real.
       queryClient.invalidateQueries({ queryKey: ['conversations', workspaceId] });
     },
+  });
+}
+
+/** Búsqueda en el servidor (texto de los mensajes). `term` ya viene con espera; menos de 2 letras no consulta. */
+export function useConversationSearch(term: string) {
+  const { workspaceId } = useAuth();
+  return useQuery<ConversationHit[], Error>({
+    queryKey: ['conversation-search', workspaceId, term],
+    queryFn: () => searchConversations(workspaceId!, term),
+    enabled: !!workspaceId && term.length >= 2,
+    staleTime: STALE,
   });
 }

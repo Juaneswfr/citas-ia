@@ -1,8 +1,10 @@
 // Revisión de un comprobante recibido por WhatsApp: la imagen a un lado y, al otro, los datos
-// leídos (editables) y la venta a la que se aplica. Aprobar registra el cobro; rechazar lo descarta.
+// leídos (editables) y a qué corresponde: una venta (cobro) u otro ingreso con motivo y categoría.
+// Aprobar registra el cobro; rechazar lo descarta.
 
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/hilo/primitives';
+import { useCategories } from '@/hooks/use-accounting';
 import { useApproveReceipt, useReceipt, useReceiptFile, useRejectReceipt } from '@/hooks/use-receipts';
 import { fmtCOP } from '@/lib/hilo-data';
 import type { PaymentMethod } from '@/lib/types/accounting';
@@ -57,8 +59,15 @@ function ReviewBody({ receipt, onClose }: { receipt: ReceiptDetailOut; onClose: 
   const [date, setDate] = useState(receipt.paid_on ?? todayISO());
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
+  // Sin ventas con saldo, lo único posible es registrarlo como otro ingreso.
+  const [target, setTarget] = useState<'sale' | 'other'>(receipt.orders.length > 0 ? 'sale' : 'other');
+  const [categoryId, setCategoryId] = useState('');
+  const [motive, setMotive] = useState('');
+  const { data: categories = [] } = useCategories();
+  const incomeCategories = categories.filter((c) => c.kind === 'income');
+  const other = target === 'other';
 
-  const order = receipt.orders.find((o) => o.id === orderId);
+  const order = other ? undefined : receipt.orders.find((o) => o.id === orderId);
   // Sin monto leído, se propone el saldo de la venta elegida.
   useEffect(() => {
     if (order && !receipt.amount_cop) setAmount(formatCOPInput(String(order.balance_cop)));
@@ -66,17 +75,20 @@ function ReviewBody({ receipt, onClose }: { receipt: ReceiptDetailOut; onClose: 
 
   const amountCop = parseCOP(amount);
   const overBalance = !!order && amountCop > order.balance_cop;
+  const canApprove = amountCop > 0 && (other ? motive.trim().length > 0 : !!order && !overBalance);
   const pending = receipt.status === 'pending';
   const busy = approve.isPending || reject.isPending;
   const sender = receipt.customer_name || receipt.customer_phone || 'Cliente sin identificar';
 
   const handleApprove = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!order || amountCop <= 0 || overBalance) return;
+    if (!canApprove) return;
     try {
       await approve.mutateAsync({
         id: receipt.id,
-        body: { sales_order_id: order.id, amount_cop: amountCop, method, occurred_on: date },
+        body: other
+          ? { amount_cop: amountCop, method, occurred_on: date, category_id: categoryId || null, description: motive.trim() }
+          : { sales_order_id: order!.id, amount_cop: amountCop, method, occurred_on: date },
       });
       onClose();
     } catch {
@@ -115,14 +127,38 @@ function ReviewBody({ receipt, onClose }: { receipt: ReceiptDetailOut; onClose: 
           </div>
         )}
 
-        {pending && receipt.orders.length === 0 && (
-          <div className={styles.state}>
-            No hay ventas con saldo pendiente. Marca la cita del cliente como completada y vuelve a este comprobante.
-          </div>
-        )}
-
-        {pending && receipt.orders.length > 0 && !rejecting && (
+        {pending && !rejecting && (
           <>
+            <div className={styles.field}>
+              <span className={styles.field__label}>¿A qué corresponde?</span>
+              <div className={styles.chips}>
+                <button type="button" className={`${styles.chip} ${!other ? styles['chip--active'] : ''}`}
+                        disabled={receipt.orders.length === 0} onClick={() => setTarget('sale')}
+                        title={receipt.orders.length === 0 ? 'No hay ventas con saldo pendiente' : undefined}>
+                  Una venta
+                </button>
+                <button type="button" className={`${styles.chip} ${other ? styles['chip--active'] : ''}`}
+                        onClick={() => setTarget('other')}>
+                  Otro ingreso
+                </button>
+              </div>
+            </div>
+            {other ? (
+              <>
+                <Field label="Motivo" hint="Obligatorio. Ej.: anticipo, venta de producto, propina">
+                  <input className={styles.field__input} value={motive} maxLength={200}
+                         onChange={(e) => setMotive(e.target.value)} placeholder="¿Por qué te pagó?" />
+                </Field>
+                <Field label="Categoría" hint="Si no eliges, queda en «Otros ingresos»">
+                  <select className={styles.field__input} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                    <option value="">Otros ingresos</option>
+                    {incomeCategories.filter((c) => c.name !== 'Otros ingresos').map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </Field>
+              </>
+            ) : (
             <Field label="Venta a la que se aplica"
                    hint={order ? `Saldo pendiente: ${fmtCOP(order.balance_cop)}` : 'Elige la venta que está pagando el cliente'}>
               <select className={styles.field__input} value={orderId} onChange={(e) => setOrderId(e.target.value)}>
@@ -135,6 +171,7 @@ function ReviewBody({ receipt, onClose }: { receipt: ReceiptDetailOut; onClose: 
                 ))}
               </select>
             </Field>
+            )}
             <Field label="Monto del pago"
                    hint={overBalance ? `No puede superar el saldo (${fmtCOP(order.balance_cop)})`
                      : receipt.amount_cop ? 'Leído del comprobante: verifícalo contra la imagen'
@@ -164,8 +201,8 @@ function ReviewBody({ receipt, onClose }: { receipt: ReceiptDetailOut; onClose: 
           {pending && !rejecting && (
             <>
               <Button type="button" variant="ghost" disabled={busy} onClick={() => setRejecting(true)}>Rechazar</Button>
-              <Button type="submit" disabled={busy || !order || amountCop <= 0 || overBalance}>
-                {approve.isPending ? 'Registrando…' : `Aprobar y cobrar ${amountCop > 0 && !overBalance ? fmtCOP(amountCop) : ''}`.trim()}
+              <Button type="submit" disabled={busy || !canApprove}>
+                {approve.isPending ? 'Registrando…' : `Aprobar y ${other ? 'registrar' : 'cobrar'} ${amountCop > 0 && !overBalance ? fmtCOP(amountCop) : ''}`.trim()}
               </Button>
             </>
           )}

@@ -133,6 +133,8 @@ export interface CustomerOut {
   workspace_id: string;
   phone: string;
   name: string | null;
+  /** Nombre del perfil de WhatsApp (lo puso el cliente); `name` lo escribe el equipo y manda sobre este. */
+  whatsapp_name: string | null;
   email: string | null;
   notes: string | null;
   last_seen_at: string | null;
@@ -191,6 +193,14 @@ export interface ConversationOut {
   last_inbound_at: string | null;
 }
 
+export interface ConversationHit {
+  conversation_id: string;
+  /** 'customer' = coincide el nombre o teléfono; 'message' = coincide el texto de un mensaje. */
+  matched: 'customer' | 'message';
+  message_id: string | null;
+  snippet: string | null;
+}
+
 export interface MessageOut {
   id: string;
   workspace_id: string;
@@ -210,6 +220,9 @@ export interface MessageOut {
   created_at: string;
   /** Solo en mensajes de una persona: por dónde se envió. */
   sent_via: 'hilo' | 'business_app' | null;
+  /** Hay un archivo guardado (foto, audio, documento): se baja de /messages/{id}/media. */
+  has_media?: boolean;
+  media_type?: string | null;
 }
 
 // ── Channels & Calendars ──────────────────────────────────────────────────────

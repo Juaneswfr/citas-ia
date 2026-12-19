@@ -188,11 +188,16 @@ async def activity(db: AsyncSession) -> dict:
           (SELECT count(*) FROM agent_runs
             WHERE status = 'error' AND started_at >= now() - interval '24 hours') AS runs_error_24h,
           (SELECT count(*) FROM (
-              SELECT DISTINCT ON (conversation_id) direction, created_at FROM messages
+              SELECT DISTINCT ON (conversation_id) conversation_id, direction, created_at FROM messages
               WHERE created_at >= now() - interval '24 hours'
               ORDER BY conversation_id, created_at DESC
             ) last_msg
-            WHERE direction = 'inbound' AND created_at < now() - interval '2 minutes') AS unanswered_24h
+            JOIN conversations cv ON cv.id = last_msg.conversation_id
+            JOIN customers cu ON cu.id = cv.customer_id
+            WHERE last_msg.direction = 'inbound' AND last_msg.created_at < now() - interval '2 minutes'
+              AND cu.agent_enabled IS NOT FALSE
+              AND COALESCE((SELECT ac.agent_enabled FROM agent_config ac WHERE ac.workspace_id = cv.workspace_id), TRUE)
+              AND COALESCE((SELECT w.is_active FROM workspaces w WHERE w.id = cv.workspace_id), TRUE)) AS unanswered_24h
     """))).mappings().fetchone()
     alerts = (await db.execute(text("""
         SELECT a.id, a.severity, a.reason, a.created_at, w.name AS workspace_name

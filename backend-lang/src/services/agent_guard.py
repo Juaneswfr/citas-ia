@@ -135,3 +135,38 @@ async def set_status(conversation_id, state: str) -> None:
             await db.commit()
     except Exception as exc:
         log.warning("[conv] no se pudo guardar el estado | conv=%s | err=%s", conversation_id, type(exc).__name__)
+
+
+async def silenced_reason(db, workspace_id, customer_id) -> Optional[str]:
+    """Por qué el agente NO va a responder a propósito en este negocio/cliente, o None si debería responder.
+
+    Es el espejo de las compuertas de `AgentService.run` (pausa global, pausa por cliente, negocio suspendido,
+    plan sin servicio, fuera del horario del agente). Lo usa el worker de «sin respuesta» para no abrir una
+    alerta por un silencio que el negocio mismo decidió. Si se cambia una compuerta en `run`, cambiarla aquí.
+    """
+    from zoneinfo import ZoneInfo
+    from services import billing_service
+
+    cfg = (await db.execute(text("SELECT agent_enabled FROM agent_config WHERE workspace_id = :w"),
+                            {"w": workspace_id})).mappings().fetchone()
+    if cfg and not cfg["agent_enabled"]:
+        return "pausa_global"
+    if customer_id:
+        cust = (await db.execute(text("SELECT agent_enabled FROM customers WHERE id = :c"),
+                                 {"c": customer_id})).mappings().fetchone()
+        if cust and not cust["agent_enabled"]:
+            return "pausa_cliente"
+    ws = (await db.execute(text("SELECT timezone, is_active FROM workspaces WHERE id = :w"),
+                           {"w": workspace_id})).mappings().fetchone()
+    if ws and ws["is_active"] is False:
+        return "negocio_suspendido"
+    if not (await billing_service.safe_entitlements(db, workspace_id)).serving:
+        return "plan"
+    if ws:
+        now_local = datetime.now(ZoneInfo(ws["timezone"]))
+        ah = (await db.execute(
+            text("SELECT is_active, open_time, close_time FROM agent_hours WHERE workspace_id = :w AND day_of_week = :d"),
+            {"w": workspace_id, "d": now_local.weekday()})).mappings().fetchone()
+        if ah and (not ah["is_active"] or not (ah["open_time"] <= now_local.time() <= ah["close_time"])):
+            return "fuera_de_horario"
+    return None

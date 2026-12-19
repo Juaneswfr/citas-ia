@@ -3,6 +3,7 @@
 
 import { format, formatDistanceToNow, parseISO, isAfter, isBefore, differenceInMinutes } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { displayName } from '../customer-name';
 import type { ServiceOut, AppointmentOut, CustomerOut } from '../types/api';
 import type { HiloService, HiloAppointment, HiloClient, ServiceHue, AppointmentStatus } from '../hilo-data';
 
@@ -68,7 +69,7 @@ export function toHiloAppointment(
     id: apt.id,
     time: format(parseISO(apt.start_at), 'HH:mm'),
     end: format(parseISO(apt.end_at), 'HH:mm'),
-    client: customer?.name ?? customer?.phone ?? apt.customer_id,
+    client: customer ? displayName(customer) : 'Cliente',
     svc: service?.name ?? apt.service_id,
     pro: '',           // sin asignación de profesional en v1
     status: mapAppointmentStatus(apt),
@@ -136,7 +137,7 @@ export function toHiloClient(
 
   return {
     id: customer.id,
-    name: customer.name ?? customer.phone,
+    name: displayName(customer),
     phone: customer.phone,
     last: lastLabel,
     next: nextLabel,
@@ -146,5 +147,6 @@ export function toHiloClient(
     status: deriveClientStatus(visits),
     note: customer.notes ?? '',
     agent_enabled: customer.agent_enabled,
+    hasSavedName: !!customer.name?.trim(),
   };
 }

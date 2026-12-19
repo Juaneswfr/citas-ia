@@ -10,6 +10,8 @@ class CustomerOut(BaseModel):
     workspace_id: str
     phone: str
     name: Optional[str]
+    # Nombre del perfil de WhatsApp (lo puso el cliente). `name` lo escribe el equipo y manda sobre este.
+    whatsapp_name: Optional[str] = None
     email: Optional[str]
     notes: Optional[str]
     last_seen_at: Optional[datetime]
@@ -88,6 +90,17 @@ class MessageOut(BaseModel):
     created_at: datetime
     # Solo en mensajes de una persona: 'hilo' (chat de Hilo) | 'business_app' (app de WhatsApp Business)
     sent_via: Optional[str] = None
+    # Hay un archivo guardado (foto, audio, documento) que se baja con /messages/{id}/media.
+    has_media: bool = False
+    media_type: Optional[str] = None
+
+
+class ConversationHit(BaseModel):
+    """Una conversación que coincide con la búsqueda, y por qué."""
+    conversation_id: str
+    matched: str  # 'customer' (nombre o teléfono) | 'message' (texto de un mensaje)
+    message_id: Optional[str] = None
+    snippet: Optional[str] = None
 
 
 class MessageSend(BaseModel):

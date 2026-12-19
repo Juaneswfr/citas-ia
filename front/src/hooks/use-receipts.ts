@@ -31,7 +31,7 @@ export function usePendingReceiptCount(): number {
 
 export const useApproveReceipt = () =>
   useAccountingMutation((w, v: { id: string; body: ReceiptApprove }) => api.approveReceipt(w, v.id, v.body),
-    { success: 'Cobro registrado con su comprobante', error: 'Error al aprobar el comprobante' });
+    { success: 'Ingreso registrado con su comprobante', error: 'Error al aprobar el comprobante' });
 
 export const useRejectReceipt = () =>
   useAccountingMutation((w, v: { id: string; reason: string }) => api.rejectReceipt(w, v.id, v.reason),

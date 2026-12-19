@@ -13,9 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
 from core.database import AsyncSessionLocal
-from schemas.accounting import PaymentCreate
+from schemas.accounting import MovementCreate, PaymentCreate
 from schemas.receipts import ReceiptApprove
-from services import attachment_service, receipt_ocr, sales_service
+from services import attachment_service, movement_service, receipt_ocr, sales_service
+from services.accounting_common import get_category_id
+from services.third_party_service import ensure_for_customer
 from services.whatsapp_provider import KapsoProvider, ProviderError
 
 log = logging.getLogger(__name__)
@@ -54,12 +56,14 @@ async def ingest(
         return {"outcome": "error", "amount_cop": None}
 
     content_type = attachment_service.detect_content_type(data) if data else None
+    # `data` y `content_type` se devuelven siempre: el chat guarda el archivo para que el equipo lo vea
+    # y no hace falta descargarlo otra vez.
     if not content_type:
-        return {"outcome": "unsupported", "amount_cop": None}
+        return {"outcome": "unsupported", "amount_cop": None, "data": data, "content_type": None}
 
     read = await receipt_ocr.extract(data, content_type, llm=llm)
     if read is not None and not read.is_receipt:
-        return {"outcome": "not_receipt", "amount_cop": None}
+        return {"outcome": "not_receipt", "amount_cop": None, "data": data, "content_type": content_type}
     # read is None: PDF o fallo del lector → se guarda igual para que el negocio lo revise a mano.
 
     storage_key = await attachment_service.store_file(workspace_id, data, content_type, folder="receipts")
@@ -90,7 +94,7 @@ async def ingest(
     if inserted is None:  # reintento del webhook: ya estaba guardado
         attachment_service.remove_file(storage_key)
     log.info("[receipts] comprobante recibido | workspace=%s | leido=%s", workspace_id, read is not None)
-    return {"outcome": "receipt", "amount_cop": fields.get("amount_cop")}
+    return {"outcome": "receipt", "amount_cop": fields.get("amount_cop"), "data": data, "content_type": content_type}
 
 
 # ── Consulta ──────────────────────────────────────────────────────────────────
@@ -167,21 +171,38 @@ async def get_file(db: AsyncSession, workspace_id: str, receipt_id: str):
 
 # ── Revisión ──────────────────────────────────────────────────────────────────
 
+async def _register_other_income(
+    db: AsyncSession, workspace_id: str, customer_id: Optional[str], body: ReceiptApprove, user_id: Optional[str],
+) -> str:
+    """Ingreso sin venta (anticipo, producto, propina…). create_movement valida la categoría y hace el commit."""
+    category_id = str(body.category_id) if body.category_id else await get_category_id(
+        db, workspace_id, "income", "Otros ingresos")
+    third_party_id = await ensure_for_customer(db, workspace_id, str(customer_id)) if customer_id else None
+    movement = await movement_service.create_movement(
+        db, workspace_id,
+        MovementCreate(kind="income", amount_cop=body.amount_cop, occurred_on=body.occurred_on, method=body.method,
+                       category_id=category_id, third_party_id=third_party_id, description=body.description),
+        user_id,
+    )
+    return movement["id"]
+
+
 async def approve(
     db: AsyncSession, workspace_id: str, receipt_id: str, body: ReceiptApprove, user_id: Optional[str]
 ) -> dict:
-    """Aprueba el comprobante: registra el cobro en la venta elegida y adjunta el archivo a ese movimiento.
+    """Aprueba el comprobante: registra el cobro en la venta elegida (o un ingreso suelto si no hay venta)
+    y adjunta el archivo a ese movimiento.
 
-    El cambio de estado y el cobro van en la misma transacción (register_payment hace el commit):
-    si el cobro falla (orden cerrada, monto mayor al saldo) el comprobante sigue pendiente.
+    El cambio de estado y el cobro van en la misma transacción (register_payment / create_movement hacen el
+    commit): si el cobro falla (orden cerrada, monto mayor al saldo, categoría inválida) sigue pendiente.
     """
-    order_id = str(body.sales_order_id)
+    order_id = str(body.sales_order_id) if body.sales_order_id else None
     claimed = (await db.execute(
         text("""
             UPDATE payment_receipts
             SET status = 'approved', reviewed_by = :by, reviewed_at = NOW(), sales_order_id = :order
             WHERE id = :id AND workspace_id = :w AND status = 'pending'
-            RETURNING storage_key, content_type
+            RETURNING storage_key, content_type, customer_id
         """),
         {"id": receipt_id, "w": workspace_id, "by": user_id, "order": order_id},
     )).mappings().fetchone()
@@ -190,15 +211,18 @@ async def approve(
         await _get(db, workspace_id, receipt_id)  # 404 si no existe
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Este comprobante ya fue revisado.")
     try:
-        order = await sales_service.register_payment(
-            db, workspace_id, order_id,
-            PaymentCreate(amount_cop=body.amount_cop, method=body.method, occurred_on=body.occurred_on), user_id,
-        )
+        if order_id:
+            order = await sales_service.register_payment(
+                db, workspace_id, order_id,
+                PaymentCreate(amount_cop=body.amount_cop, method=body.method, occurred_on=body.occurred_on), user_id,
+            )
+            movement_id = order["movement_id"]
+        else:
+            movement_id = await _register_other_income(db, workspace_id, claimed["customer_id"], body, user_id)
     except Exception:
         await db.rollback()
         raise
 
-    movement_id = order["movement_id"]
     await db.execute(
         text("UPDATE payment_receipts SET movement_id = :m WHERE id = :id"), {"m": movement_id, "id": receipt_id},
     )

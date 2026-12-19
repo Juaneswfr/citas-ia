@@ -138,7 +138,7 @@ def chat(monkeypatch):
                           ingest={"outcome": "receipt", "amount_cop": 25000}, confirm_ok=True,
                           last_outbound=None)
 
-    async def find_or_create(customer_phone, phone_number_id):
+    async def find_or_create(customer_phone, phone_number_id, whatsapp_name=None):
         return {"id": "conv-1", "workspace_id": "ws-1", "channel_id": "ch-1", "customer_id": "c-1"}
 
     async def save_message(**k):
@@ -302,3 +302,96 @@ async def test_reject_requires_confirmation_and_approve_validates_body():
     assert await _call("manager", "ws-1", "POST", f"{base}/approve", {"sales_order_id": ORDER, "amount_cop": 0}) == 422
     assert await _call("manager", "ws-1", "GET", "/workspaces/ws-1/accounting/receipts?status=otro", None) == 422
     assert ReceiptApprove(sales_order_id=ORDER, amount_cop=1).method == "transfer"
+
+
+# ── Aprobar sin venta («otro ingreso») ────────────────────────────────────────
+
+async def test_approve_without_order_needs_a_reason():
+    base = "/workspaces/ws-1/accounting/receipts/r-1/approve"
+    assert await _call("manager", "ws-1", "POST", base, {"amount_cop": 5}) == 422
+    assert await _call("manager", "ws-1", "POST", base, {"amount_cop": 5, "description": "   "}) == 422
+    assert await _call("manager", "ws-1", "POST", base, {"amount_cop": 5, "description": "Anticipo"}) != 422
+    assert ReceiptApprove(amount_cop=5, description="  Propina ").description == "Propina"
+
+
+class _Result:
+    def __init__(self, row=None):
+        self._row = row
+
+    def mappings(self):
+        return self
+
+    def fetchone(self):
+        return self._row
+
+
+class _ApproveDB:
+    def __init__(self):
+        self.sql, self.rollbacks, self.commits = [], 0, 0
+
+    async def execute(self, stmt, params=None):
+        self.sql.append((str(stmt), params))
+        if "UPDATE payment_receipts" in str(stmt) and "status = 'approved'" in str(stmt):
+            return _Result({"storage_key": "ws-1/receipts/a.jpg", "content_type": "image/jpeg", "customer_id": "c-1"})
+        return _Result()
+
+    async def rollback(self):
+        self.rollbacks += 1
+
+    async def commit(self):
+        self.commits += 1
+
+
+@pytest.fixture
+def other_income(monkeypatch):
+    log = SimpleNamespace(movements=[], attached=[])
+
+    async def get_category_id(db, w, kind, name):
+        assert (kind, name) == ("income", "Otros ingresos")
+        return "cat-otros"
+
+    async def ensure_for_customer(db, w, c):
+        return "tp-1"
+
+    async def create_movement(db, w, body, user_id):
+        log.movements.append(body)
+        return {"id": "mov-1"}
+
+    async def read_file(key):
+        return JPEG
+
+    async def save_attachment(db, w, movement_id, name, data, user_id):
+        log.attached.append(movement_id)
+
+    async def get(db, w, rid):
+        return {"id": rid, "status": "approved"}
+
+    monkeypatch.setattr(receipt_service, "get_category_id", get_category_id)
+    monkeypatch.setattr(receipt_service, "ensure_for_customer", ensure_for_customer)
+    monkeypatch.setattr(receipt_service.movement_service, "create_movement", create_movement)
+    monkeypatch.setattr(receipt_service.attachment_service, "read_file", read_file)
+    monkeypatch.setattr(receipt_service.attachment_service, "save_attachment", save_attachment)
+    monkeypatch.setattr(receipt_service, "_get", get)
+    return log
+
+
+async def test_approve_without_order_registers_other_income_and_attaches_file(other_income):
+    db = _ApproveDB()
+    body = ReceiptApprove(amount_cop=30000, description="Anticipo de producto", method="nequi")
+    await receipt_service.approve(db, "ws-1", "r-1", body, "u-1")
+    movement = other_income.movements[0]
+    assert (movement.kind, movement.amount_cop, movement.category_id, movement.third_party_id,
+            movement.description, movement.method) == ("income", 30000, "cat-otros", "tp-1", "Anticipo de producto", "nequi")
+    assert other_income.attached == ["mov-1"]
+    assert any("SET movement_id" in sql for sql, _ in db.sql) and db.rollbacks == 0
+
+
+async def test_approve_without_order_rolls_back_when_the_movement_fails(other_income, monkeypatch):
+    async def boom(*a, **k):
+        raise RuntimeError("categoría inválida")
+
+    monkeypatch.setattr(receipt_service.movement_service, "create_movement", boom)
+    db = _ApproveDB()
+    with pytest.raises(RuntimeError):
+        await receipt_service.approve(db, "ws-1", "r-1", ReceiptApprove(amount_cop=5, description="x"), "u-1")
+    assert db.rollbacks == 1 and other_income.attached == []

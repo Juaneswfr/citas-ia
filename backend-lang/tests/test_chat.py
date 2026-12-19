@@ -100,7 +100,7 @@ async def test_other_whatsapp_failure_is_502(wa):
 def echo(monkeypatch):
     log = SimpleNamespace(saved=[], agent=[], lookups=[], exists=False)
 
-    async def find_or_create(customer_phone, phone_number_id):
+    async def find_or_create(customer_phone, phone_number_id, whatsapp_name=None):
         log.lookups.append((customer_phone, phone_number_id))
         return {"id": "conv-1", "workspace_id": "ws-1", "channel_id": "ch-1", "customer_id": "c-1"}
 

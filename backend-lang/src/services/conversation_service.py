@@ -18,13 +18,14 @@ class ConversationService:
     """Operaciones sobre conversaciones y mensajes de WhatsApp."""
 
     @staticmethod
-    async def find_or_create(customer_phone: str, phone_number_id: str) -> dict:
+    async def find_or_create(customer_phone: str, phone_number_id: str, whatsapp_name: Optional[str] = None) -> dict:
         """
         Encuentra la conversación activa de un cliente o crea una nueva.
 
         Args:
             customer_phone: Número E.164 del cliente que escribió.
             phone_number_id: ID del número del negocio en Meta (identifica el workspace).
+            whatsapp_name: nombre del perfil de WhatsApp del cliente, si el mensaje lo trae.
 
         Returns:
             Fila de la tabla conversations.
@@ -48,6 +49,9 @@ class ConversationService:
                 phone=customer_phone,
                 channel_id=channel_id,
             )
+            if whatsapp_name and customer.get("whatsapp_name") != whatsapp_name:
+                await ConversationService._save_whatsapp_name(customer["id"], whatsapp_name)
+                customer["whatsapp_name"] = whatsapp_name
 
             # Buscar conversación abierta o activa
             conv = (await session.execute(
@@ -114,6 +118,38 @@ class ConversationService:
             )).mappings().fetchone()
             await session.commit()
             return dict(new_row)
+
+    @staticmethod
+    async def _save_whatsapp_name(customer_id: str, name: str) -> None:
+        """Guarda el nombre del perfil de WhatsApp. Nunca toca `name` (lo escribe el equipo).
+
+        Falla abierto: sin la migración 029 deja una línea en el log y el mensaje se atiende igual.
+        """
+        try:
+            async with AsyncSessionLocal() as session:
+                await session.execute(
+                    text("UPDATE customers SET whatsapp_name = :n WHERE id = :id"),
+                    {"n": name, "id": customer_id},
+                )
+                await session.commit()
+        except Exception as exc:
+            log.warning("[conv] no se guardó el nombre de WhatsApp (¿migración 029?): %s", type(exc).__name__)
+
+    @staticmethod
+    async def attach_media(message_id: str, workspace_id: str, media_key: str, media_type: str, size: int) -> bool:
+        """Liga el archivo guardado a su mensaje. Falla abierto (sin la migración 030 devuelve False)."""
+        try:
+            async with AsyncSessionLocal() as session:
+                await session.execute(
+                    text("""UPDATE messages SET media_key = :k, media_type = :t, media_bytes = :b
+                            WHERE id = :id AND workspace_id = :w"""),
+                    {"k": media_key, "t": media_type, "b": size, "id": message_id, "w": workspace_id},
+                )
+                await session.commit()
+            return True
+        except Exception as exc:
+            log.warning("[conv] no se ligó el archivo al mensaje (¿migración 030?): %s", type(exc).__name__)
+            return False
 
     @staticmethod
     async def message_exists(workspace_id: str, provider_message_id: str) -> bool:

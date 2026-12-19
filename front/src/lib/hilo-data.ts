@@ -40,6 +40,8 @@ export interface HiloClient {
   visits: number; fav: string; spend: number;
   status: 'VIP' | 'frecuente' | 'activo' | 'nuevo'; note: string;
   agent_enabled: boolean;
+  /** true si el equipo le puso nombre (no es el del perfil de WhatsApp ni el teléfono). */
+  hasSavedName: boolean;
 }
 
 export interface HiloMsg { from: 'client' | 'agent'; t: string; text: string; }
