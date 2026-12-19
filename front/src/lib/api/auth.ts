@@ -25,9 +25,12 @@ export async function refreshBackendToken(currentToken: string): Promise<TokenRe
   });
 }
 
-/** GET /auth/google/login/url — URL de Google para crear cuenta o entrar, con el calendario incluido. */
-export async function getGoogleLoginUrl(): Promise<{ url: string }> {
-  return apiFetch<{ url: string }>('/auth/google/login/url', { public: true });
+/**
+ * GET /auth/google/login/url — URL de Google para crear cuenta o entrar, con el calendario incluido.
+ * `login` solo entra a cuentas que ya existen y no repite el consentimiento; `signup` solo crea.
+ */
+export async function getGoogleLoginUrl(intent: 'login' | 'signup'): Promise<{ url: string }> {
+  return apiFetch<{ url: string }>(`/auth/google/login/url?intent=${intent}`, { public: true });
 }
 
 /** GET /auth/facebook/login/url — URL de Facebook para crear cuenta o entrar. */

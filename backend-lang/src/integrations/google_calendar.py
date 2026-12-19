@@ -118,8 +118,11 @@ def identity_from_id_token(id_token: str, client_id: str, now: Optional[float] =
     }
 
 
-async def exchange_oauth_code_with_identity(code: str) -> Optional[dict]:
+async def exchange_oauth_code_with_identity(code: str, require_refresh: bool = True) -> Optional[dict]:
     """Como `exchange_oauth_code`, y además quién es la persona que autorizó.
+
+    Con `require_refresh=False` (iniciar sesión sin repetir el consentimiento) Google no reenvía el
+    `refresh_token` que ya entregó: `encrypted_refresh_token` queda en None y se conserva el guardado.
 
     Returns:
         {'encrypted_refresh_token', 'identity': {sub, email, email_verified, name}} o None si falló.
@@ -130,10 +133,10 @@ async def exchange_oauth_code_with_identity(code: str) -> Optional[dict]:
         return None
     refresh_token = data.get("refresh_token")
     identity = identity_from_id_token(data.get("id_token") or "", settings.google_client_id)
-    if not refresh_token or not identity:
+    if (require_refresh and not refresh_token) or not identity:
         log.error("[google_calendar] el intercambio no trajo refresh_token o identidad válida")
         return None
-    return {"encrypted_refresh_token": encrypt_token(refresh_token), "identity": identity}
+    return {"encrypted_refresh_token": encrypt_token(refresh_token) if refresh_token else None, "identity": identity}
 
 
 async def build_calendar_client(encrypted_refresh_token: str):

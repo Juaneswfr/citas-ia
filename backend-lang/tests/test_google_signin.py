@@ -77,8 +77,9 @@ def google(monkeypatch):
     state = {"result": {"encrypted_refresh_token": "enc", "identity": {
         "sub": SUB, "email": "ana@gmail.com", "email_verified": True, "name": "Ana Gómez"}}, "codes": []}
 
-    async def exchange(code):
+    async def exchange(code, require_refresh=True):
         state["codes"].append(code)
+        state["require_refresh"] = require_refresh
         return state["result"]
 
     monkeypatch.setattr("integrations.google_calendar.exchange_oauth_code_with_identity", exchange)
@@ -92,8 +93,9 @@ def client_for(db):
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app, raise_app_exceptions=False), base_url="http://t")
 
 
-async def callback(db, state=None):
-    state = state or oauth_state.sign_state(SECRET, {"kind": "signin"})
+async def callback(db, state=None, intent="login"):
+    """Por defecto entra como login (cuentas existentes); las cuentas nuevas piden `intent="signup"`."""
+    state = state or oauth_state.sign_state(SECRET, {"kind": "signin", "intent": intent})
     async with client_for(db) as c:
         return await c.get("/auth/google/callback", params={"code": "abc", "state": state})
 
@@ -121,7 +123,27 @@ async def test_la_url_pide_identidad_y_calendario_en_un_solo_consentimiento(goog
     assert {"openid", "email", "profile", "https://www.googleapis.com/auth/calendar.events",
             "https://www.googleapis.com/auth/calendar.events.freebusy"} == set(scopes)
     assert query["access_type"] == ["offline"] and query["prompt"] == ["consent"]
-    assert oauth_state.verify_state(SECRET, query["state"][0])["kind"] == "signin"
+    state = oauth_state.verify_state(SECRET, query["state"][0])
+    assert state["kind"] == "signin" and state["intent"] == "signup"
+
+
+@pytest.mark.asyncio
+async def test_la_url_de_login_no_vuelve_a_pedir_permisos(google):
+    async with client_for(DB()) as c:
+        res = await c.get("/auth/google/login/url", params={"intent": "login"})
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(res.json()["url"]).query)
+    assert query["prompt"] == ["select_account"] and query["include_granted_scopes"] == ["true"]
+    assert "consent" not in query["prompt"]
+    assert oauth_state.verify_state(SECRET, query["state"][0])["intent"] == "login"
+
+
+@pytest.mark.asyncio
+async def test_un_intent_desconocido_se_trata_como_crear_cuenta(google):
+    async with client_for(DB()) as c:
+        res = await c.get("/auth/google/login/url", params={"intent": "cualquiera"})
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(res.json()["url"]).query)
+    assert query["prompt"] == ["consent"]
+    assert oauth_state.verify_state(SECRET, query["state"][0])["intent"] == "signup"
 
 
 @pytest.mark.asyncio
@@ -137,7 +159,7 @@ async def test_sin_configurar_google_da_503(monkeypatch):
 @pytest.mark.asyncio
 async def test_cuenta_nueva_crea_usuario_negocio_dueno_y_calendario_en_un_paso(google):
     db = DB()
-    data = ticket_of(await callback(db))
+    data = ticket_of(await callback(db, intent="signup"))
     assert data["uid"] == "u-new" and data["ws"] == "ws-new" and data["new"] is True and data["role"] == "workspace_owner"
 
     (_, user), = db.ran("INSERT INTO users")
@@ -156,7 +178,7 @@ async def test_cuenta_nueva_crea_usuario_negocio_dueno_y_calendario_en_un_paso(g
 async def test_si_algo_falla_a_mitad_no_queda_nada_a_medias(google):
     db = DB()
     db.fail_on = "INSERT INTO workspace_members"
-    res = await callback(db)
+    res = await callback(db, intent="signup")
     assert res.status_code == 302 and res.headers["location"] == "https://hilo.test/login?auth_error=server"
     assert db.committed == 0 and db.rolled_back == 1
 
@@ -191,6 +213,39 @@ async def test_cuentas_que_no_deben_entrar_por_google(google, user, reason):
 async def test_el_super_admin_entra_aunque_el_negocio_este_suspendido(google):
     db = DB(user={**EXISTING, "role": "super_admin", "workspace_active": False})
     assert ticket_of(await callback(db))["role"] == "super_admin"
+
+
+# ── Login contra crear cuenta ─────────────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_login_sin_cuenta_avisa_y_no_crea_nada(google):
+    db = DB()
+    res = await callback(db, intent="login")
+    assert res.headers["location"] == "https://hilo.test/login?auth_error=no_account"
+    assert not db.ran("INSERT") and not db.ran("UPDATE") and db.committed == 0
+    assert google["require_refresh"] is False  # el login no exige refresh_token
+
+
+@pytest.mark.asyncio
+async def test_login_con_cuenta_sin_refresh_token_entra_y_no_pisa_el_calendario(google):
+    google["result"] = {"encrypted_refresh_token": None, "identity": google["result"]["identity"]}
+    db = DB(user=EXISTING)
+    data = ticket_of(await callback(db, intent="login"))
+    assert data["uid"] == "u-1" and data["new"] is False
+    assert not db.ran("UPDATE calendars") and not db.ran("INSERT")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("user", [
+    EXISTING,                                                        # ya entra con este Google
+    {**EXISTING, "provider_sub": None, "has_password": True},        # cuenta con correo y contraseña
+])
+async def test_crear_cuenta_con_un_correo_que_ya_existe_dice_que_inicie_sesion(google, user):
+    db = DB(user=user)
+    res = await callback(db, intent="signup")
+    assert res.headers["location"] == "https://hilo.test/login?auth_error=account_exists"
+    assert not db.ran("INSERT") and not db.ran("UPDATE") and db.committed == 0
+    assert google["require_refresh"] is True
 
 
 # ── Identidad no confiable ────────────────────────────────────────────────────

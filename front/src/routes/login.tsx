@@ -20,6 +20,8 @@ const AUTH_ERRORS: Record<string, string> = {
   no_email: 'Tu cuenta de Facebook no comparte un correo con nosotros. Usa otro método o crea la cuenta con tu correo.',
   exists: 'Ya existe una cuenta con ese correo asociada a otra cuenta de Google. Entra con tu contraseña.',
   exists_other: 'Ya existe una cuenta con ese correo creada con otro método (Google o Facebook). Entra con ese mismo método.',
+  account_exists: 'Ya hay una cuenta con ese correo. Inicia sesión.',
+  no_account: 'Aún no tienes una cuenta con ese correo de Google. Créala para empezar.',
   blocked: 'Esta cuenta está bloqueada. Escríbenos si crees que es un error.',
   suspended: 'Este negocio está suspendido. Escríbenos para reactivarlo.',
   server: 'Algo salió mal al entrar. Inténtalo de nuevo en un momento.',
@@ -142,7 +144,7 @@ function LoginPage() {
     setOauthLoading('google');
     setError(null);
     try {
-      await signInWithGoogle();
+      await signInWithGoogle('login');
       // La función navega con window.location — si llegamos aquí, reset por seguridad
       setOauthLoading(null);
     } catch (err) {

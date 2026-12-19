@@ -32,7 +32,7 @@ interface AuthContextType {
   signup: (email: string, password: string) => Promise<'verify-email' | 'authenticated'>;
   register: (email: string, password: string, workspaceName: string) => Promise<void>;
   /** Va a Google: crea la cuenta o entra, y sincroniza el calendario en el mismo consentimiento. */
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: (intent: 'login' | 'signup') => Promise<void>;
   /** Va a Facebook: crea la cuenta o entra (el calendario se conecta después, en el onboarding). */
   signInWithFacebook: () => Promise<void>;
   /** Cambia el ticket que trae el regreso de Google o Facebook por la sesión. `isNew`: la cuenta se acaba de crear. */
@@ -167,8 +167,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setMe(meData);
   }, [applyToken]);
 
-  const signInWithGoogle = useCallback(async () => {
-    const { url } = await getGoogleLoginUrl();
+  const signInWithGoogle = useCallback(async (intent: 'login' | 'signup') => {
+    const { url } = await getGoogleLoginUrl(intent);
     window.location.href = url;
   }, []);
 

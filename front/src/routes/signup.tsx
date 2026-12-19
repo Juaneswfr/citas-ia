@@ -41,7 +41,7 @@ function SignupPage() {
     setOauthLoading('google');
     setError(null);
     try {
-      await signInWithGoogle();
+      await signInWithGoogle('signup');
       // La función navega con window.location — si llegamos aquí es que aún no navegó. Reseteamos.
       setOauthLoading(null);
     } catch (err) {

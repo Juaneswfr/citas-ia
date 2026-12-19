@@ -221,16 +221,21 @@ GOOGLE_SCOPES = "openid email profile https://www.googleapis.com/auth/calendar.e
 TICKET_TTL_SECONDS = 120  # el ticket solo tiene que sobrevivir a la redirección del navegador
 
 
-def _google_auth_url(settings, state: str) -> str:
+def _google_auth_url(settings, state: str, intent: str = "signup") -> str:
     params = {
         "client_id": settings.google_client_id,
         "redirect_uri": settings.google_redirect_uri,
         "response_type": "code",
         "scope": GOOGLE_SCOPES,
         "access_type": "offline",
-        "prompt": "consent",  # garantiza el refresh_token del calendario
         "state": state,
     }
+    if intent == "login":
+        # Quien ya tiene cuenta no vuelve a ver los permisos: Google solo los pide si faltan alcances.
+        params["include_granted_scopes"] = "true"
+        params["prompt"] = "select_account"
+    else:
+        params["prompt"] = "consent"  # garantiza el refresh_token del calendario de la cuenta nueva
     return "https://accounts.google.com/o/oauth2/auth?" + urllib.parse.urlencode(params)
 
 
@@ -238,7 +243,8 @@ def _google_auth_url(settings, state: str) -> str:
     "/google/login/url",
     summary="URL para crear cuenta o iniciar sesión con Google (y sincronizar el calendario de una vez)",
 )
-async def google_login_url():
+async def google_login_url(intent: str = "signup"):
+    """`intent=login` no crea cuentas ni repite el consentimiento; cualquier otro valor es `signup`."""
     from core.config import get_settings
     settings = get_settings()
     if not settings.google_client_id or not settings.google_redirect_uri:
@@ -246,7 +252,9 @@ async def google_login_url():
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Google no está configurado en este servidor.",
         )
-    return {"url": _google_auth_url(settings, sign_state(settings.jwt_secret, {"kind": "signin"}))}
+    intent = "login" if intent == "login" else "signup"
+    state = sign_state(settings.jwt_secret, {"kind": "signin", "intent": intent})
+    return {"url": _google_auth_url(settings, state, intent)}
 
 
 @router.post(
@@ -512,7 +520,7 @@ async def google_oauth_callback(
     if parsed and parsed.get("kind") == "signin":
         if cancelled:
             return RedirectResponse(url=f"{frontend}/login?auth_error=denied", status_code=302)
-        return await _google_signin(code, db, settings)
+        return await _google_signin(code, db, settings, "login" if parsed.get("intent") == "login" else "signup")
     return_to = parsed.get("return_to", "onboarding") if parsed else "onboarding"
 
     def error_redirect():
@@ -573,34 +581,43 @@ def _slugify(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", plain).strip("-") or "negocio"
 
 
-async def _google_signin(code: str, db: AsyncSession, settings):
+async def _google_signin(code: str, db: AsyncSession, settings, intent: str = "signup"):
     """Crear cuenta o iniciar sesión con Google; si la cuenta es nueva, el calendario queda sincronizado.
 
-    Un solo consentimiento da identidad y calendario.
+    Un solo consentimiento da identidad y calendario. `intent="login"` solo entra a cuentas que ya
+    existen (si no hay, `no_account`); `intent="signup"` solo crea (si ya hay, `account_exists`).
     """
     from fastapi.responses import RedirectResponse
     from integrations.google_calendar import exchange_oauth_code_with_identity
 
-    result = await exchange_oauth_code_with_identity(code)
+    result = await exchange_oauth_code_with_identity(code, require_refresh=(intent != "login"))
     if not result:
         return RedirectResponse(url=f"{settings.frontend_url}/login?auth_error=oauth", status_code=302)
     identity = result["identity"]
     if not identity["email"] or not identity["email_verified"]:
         return RedirectResponse(url=f"{settings.frontend_url}/login?auth_error=unverified", status_code=302)
-    return await _oauth_signin(db, settings, "google", identity, calendar_token=result["encrypted_refresh_token"])
+    return await _oauth_signin(
+        db, settings, "google", identity, calendar_token=result["encrypted_refresh_token"],
+        allow_create=(intent != "login"), reject_existing=(intent == "signup"),
+    )
 
 
 # Columna de `users` que guarda el id del proveedor. Va a la lista blanca porque se interpola en el SQL.
 PROVIDER_COLUMNS = {"google": "google_sub", "facebook": "facebook_sub"}
 
 
-async def _oauth_signin(db: AsyncSession, settings, provider: str, identity: dict, calendar_token: str | None = None):
+async def _oauth_signin(db: AsyncSession, settings, provider: str, identity: dict, calendar_token: str | None = None,
+                        allow_create: bool = True, reject_existing: bool = False):
     """Crea la cuenta o abre sesión con una identidad ya validada (`sub`, `email`, `name`) de Google o Facebook.
 
     Una cuenta que ya existe con contraseña (o con otro proveedor) NO se enlaza sola: sin verificación
     de correo, alguien pudo registrar el correo de otra persona con una contraseña propia, y enlazarla
     dejaría a la víctima dentro de la cuenta del atacante. Con `calendar_token` (solo Google) la cuenta
     nueva queda con su calendario sincronizado; Facebook no da calendario y se conecta en el onboarding.
+
+    `allow_create=False` (iniciar sesión): un correo sin cuenta responde `no_account` y no escribe nada.
+    `reject_existing=True` (crear cuenta): un correo que ya tiene cuenta con este proveedor, o con
+    correo y contraseña, responde `account_exists` en vez de entrar o vincular.
     """
     import secrets
     from fastapi.responses import RedirectResponse
@@ -631,6 +648,8 @@ async def _oauth_signin(db: AsyncSession, settings, provider: str, identity: dic
             if not row["is_active"]:
                 return fail("blocked")
             has_password = row.get("has_password", True)
+            if reject_existing and (row["provider_sub"] == identity["sub"] or (row["provider_sub"] is None and has_password)):
+                return fail("account_exists")
             if row["provider_sub"] is None and has_password:
                 # Cuenta de correo y contraseña sin este proveedor: se vincula, pero solo si la persona escribe su
                 # contraseña (el correo de Google está verificado, el de la cuenta existente nunca lo estuvo).
@@ -659,6 +678,8 @@ async def _oauth_signin(db: AsyncSession, settings, provider: str, identity: dic
                     {"token": token, "w": workspace_id, "m": str(row["member_id"])},
                 )
         else:
+            if not allow_create:
+                return fail("no_account")
             name = identity["name"] or identity["email"].split("@")[0]
             first = name.split()[0]
             user_id = str((await db.execute(
