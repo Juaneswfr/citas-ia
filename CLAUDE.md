@@ -126,7 +126,7 @@ Cambio de hora: `consultar_disponibilidad` → `reagendar_cita(appointment_id, .
 
 ### Horas en am/pm
 
-- Al cliente siempre se le habla en 12 h. Para «¿qué horas tienes?» el agente usa `ver_horarios_libres` y responde con los tramos tal cual («de 11:00 am a 3:00 pm»); ventana = `business_hours` del día (sin fila: 9:00–19:00; `is_open=false`: «no atiende»). Los huecos empiezan en múltiplos de 15 min y solo cuentan si cabe el servicio.
+- Al cliente siempre se le habla en 12 h. Para «¿qué horas tienes?» el agente usa `ver_horarios_libres` y responde con los rangos tal cual: son **horas de inicio agendables, extremos incluidos** (un hueco libre de 11 a 3 con un servicio de 45 min se dice «de 11:00 am a 2:15 pm», así el cliente no duda si la hora final entra; `fmt_spans`). Los ocupados de Google llegan en UTC y `free_spans` los pasa a la zona del negocio; ventana = `business_hours` del día (sin fila: 9:00–19:00; `is_open=false`: «no atiende»). Los huecos empiezan en múltiplos de 15 min y solo cuentan si cabe el servicio.
 - Red de seguridad: `to_12h_text` convierte cualquier «15:00» (13:00–23:59) que el modelo deje en la respuesta final. Las confirmaciones, el reloj y las citas del prompt también salen en 12 h.
 
 ### Alcance del agente y freno de conversaciones cíclicas

@@ -44,8 +44,9 @@ def test_free_spans_all_day_passed():
 
 def test_fmt_spans_has_no_24h_times():
     txt = fmt_spans([(at(11), at(15)), (at(16, 30), at(18))], 45)
-    assert txt == ("Horarios libres: de 11:00 am a 3:00 pm (puede empezar entre 11:00 am y 2:15 pm); "
-                   "de 4:30 pm a 6:00 pm (puede empezar entre 4:30 pm y 5:15 pm). El servicio dura 45 min.")
+    assert txt == ("Horas en que se puede agendar (inicio de la cita): de 11:00 am a 2:15 pm; de 4:30 pm a 5:15 pm. "
+                   "Toda hora dentro de cada rango, extremos incluidos, est\u00e1 libre; el servicio dura 45 min.")
+    assert fmt_spans([(at(9), at(9, 45))], 45).startswith("Horas en que se puede agendar (inicio de la cita): a las 9:00 am.")
     assert fmt_spans([], 30) == "Sin horarios libres ese día."
 
 

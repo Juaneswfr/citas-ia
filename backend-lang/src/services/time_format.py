@@ -52,14 +52,20 @@ def free_spans(win_start: datetime, win_end: datetime, busy: list[tuple[datetime
 
 
 def fmt_spans(spans: list[tuple[datetime, datetime]], duration_min: int) -> str:
-    """Tramos como texto para el agente, en 12 h y sin horas sueltas de 24 h."""
+    """Horas en que se puede AGENDAR (inicio de la cita), en 12 h y sin horas sueltas de 24 h.
+
+    Cada rango va de la primera a la última hora de inicio posible: un hueco libre de 9 a 1 con un servicio de
+    45 min se dice «de 9:00 am a 12:15 pm». Así toda hora dentro del rango, extremos incluidos, se puede agendar
+    y el cliente no tiene que adivinar si la hora final entra.
+    """
     if not spans:
         return "Sin horarios libres ese día."
     lines = []
     for a, b in spans:
         last = b - timedelta(minutes=duration_min)
-        lines.append(f"de {fmt_12h(a)} a {fmt_12h(b)} (puede empezar entre {fmt_12h(a)} y {fmt_12h(last)})")
-    return "Horarios libres: " + "; ".join(lines) + f". El servicio dura {duration_min} min."
+        lines.append(f"a las {fmt_12h(a)}" if last <= a else f"de {fmt_12h(a)} a {fmt_12h(last)}")
+    return ("Horas en que se puede agendar (inicio de la cita): " + "; ".join(lines)
+            + f". Toda hora dentro de cada rango, extremos incluidos, está libre; el servicio dura {duration_min} min.")
 
 
 _H24 = re.compile(r"(?<![\d:])(1[3-9]|2[0-3]):([0-5]\d)(?![\d:])")
